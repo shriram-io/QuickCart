@@ -1,0 +1,694 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  AlertTriangle,
+  BarChart3,
+  CreditCard,
+  RefreshCw,
+  Save,
+  Store,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import { supabase } from '../../lib/supabase'
+import {
+  formatPrice,
+  type StoreDetails,
+  type StoreMemberRow,
+  type StorePaymentSettings,
+  type StoreRole,
+} from '../../types/shopping'
+
+type OwnerStoreAdminProps = {
+  storeId: string
+  currentUserId: string
+  currentRole: StoreRole
+  onStoreUpdated: () => Promise<void>
+}
+
+type OrderReportMetrics = {
+  paidCount: number
+  grossRevenue: number
+  pendingCount: number
+  pendingAmount: number
+  closedCount: number
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function formatTimestamp(iso: string) {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso))
+  } catch {
+    return iso
+  }
+}
+
+export function OwnerStoreAdmin({
+  storeId,
+  currentUserId,
+  currentRole,
+  onStoreUpdated,
+}: OwnerStoreAdminProps) {
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  // Sales metrics
+  const [metrics, setMetrics] = useState<OrderReportMetrics>({
+    paidCount: 0,
+    grossRevenue: 0,
+    pendingCount: 0,
+    pendingAmount: 0,
+    closedCount: 0,
+  })
+
+  // Payment settings
+  const [paymentSettings, setPaymentSettings] =
+    useState<StorePaymentSettings | null>(null)
+  const [paymentSaving, setPaymentSaving] = useState(false)
+  const [paymentMessage, setPaymentMessage] = useState('')
+  const [paymentError, setPaymentError] = useState('')
+
+  // Store profile
+  const [storeDetails, setStoreDetails] = useState<StoreDetails | null>(null)
+  const [storeName, setStoreName] = useState('')
+  const [storePhone, setStorePhone] = useState('')
+  const [storeAddress, setStoreAddress] = useState('')
+  const [storeCity, setStoreCity] = useState('')
+  const [storeState, setStoreState] = useState('')
+  const [storePostalCode, setStorePostalCode] = useState('')
+  const [storeSaving, setStoreSaving] = useState(false)
+  const [storeMessage, setStoreMessage] = useState('')
+  const [storeError, setStoreError] = useState('')
+
+  // Staff roster
+  const [members, setMembers] = useState<StoreMemberRow[]>([])
+  const [newMemberUserId, setNewMemberUserId] = useState('')
+  const [newMemberRole, setNewMemberRole] = useState<StoreRole>('staff')
+  const [memberSaving, setMemberSaving] = useState(false)
+  const [memberMessage, setMemberMessage] = useState('')
+  const [memberError, setMemberError] = useState('')
+
+  const loadAdminData = useCallback(async () => {
+    if (!storeId) return
+
+    setLoading(true)
+    setLoadError('')
+
+    try {
+      const [storeRes, paymentRes, membersRes, ordersRes] = await Promise.all([
+        supabase
+          .from('stores')
+          .select(
+            'id, name, slug, description, address_line, city, state, postal_code, phone, timezone, is_active',
+          )
+          .eq('id', storeId)
+          .single(),
+        supabase
+          .from('store_payment_settings')
+          .select('store_id, online_payment_enabled, cashier_payment_enabled')
+          .eq('store_id', storeId)
+          .maybeSingle(),
+        supabase
+          .from('store_members')
+          .select('id, store_id, user_id, role, created_at')
+          .eq('store_id', storeId)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('orders')
+          .select('status, total_amount')
+          .eq('store_id', storeId),
+      ])
+
+      if (storeRes.error) throw new Error(storeRes.error.message)
+      if (paymentRes.error) throw new Error(paymentRes.error.message)
+      if (membersRes.error) throw new Error(membersRes.error.message)
+      if (ordersRes.error) throw new Error(ordersRes.error.message)
+
+      const details = storeRes.data as StoreDetails
+      setStoreDetails(details)
+      setStoreName(details.name)
+      setStorePhone(details.phone ?? '')
+      setStoreAddress(details.address_line ?? '')
+      setStoreCity(details.city ?? '')
+      setStoreState(details.state ?? '')
+      setStorePostalCode(details.postal_code ?? '')
+
+      if (paymentRes.data) {
+        setPaymentSettings(paymentRes.data as StorePaymentSettings)
+      }
+
+      setMembers((membersRes.data ?? []) as StoreMemberRow[])
+
+      const computed: OrderReportMetrics = {
+        paidCount: 0,
+        grossRevenue: 0,
+        pendingCount: 0,
+        pendingAmount: 0,
+        closedCount: 0,
+      }
+
+      for (const row of ordersRes.data ?? []) {
+        const amt = Number(row.total_amount) || 0
+        if (row.status === 'paid') {
+          computed.paidCount += 1
+          computed.grossRevenue += amt
+        } else if (
+          row.status === 'awaiting_cashier_payment' ||
+          row.status === 'awaiting_payment'
+        ) {
+          computed.pendingCount += 1
+          computed.pendingAmount += amt
+        } else {
+          computed.closedCount += 1
+        }
+      }
+
+      setMetrics(computed)
+    } catch (err) {
+      setLoadError(
+        err instanceof Error
+          ? `Could not load store administration data: ${err.message}`
+          : 'Could not load store administration data.',
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [storeId])
+
+  useEffect(() => {
+    void loadAdminData()
+  }, [loadAdminData])
+
+  const handleSavePayments = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault()
+    if (!paymentSettings || paymentSaving) return
+
+    if (
+      !paymentSettings.cashier_payment_enabled &&
+      !paymentSettings.online_payment_enabled
+    ) {
+      setPaymentError(
+        'Keep at least one payment method enabled so customers can complete checkout.',
+      )
+      return
+    }
+
+    setPaymentSaving(true)
+    setPaymentError('')
+    setPaymentMessage('')
+
+    try {
+      const { error } = await supabase
+        .from('store_payment_settings')
+        .update({
+          cashier_payment_enabled: paymentSettings.cashier_payment_enabled,
+          online_payment_enabled: paymentSettings.online_payment_enabled,
+        })
+        .eq('store_id', storeId)
+
+      if (error) throw new Error(error.message)
+
+      setPaymentMessage('Store payment settings updated.')
+      await loadAdminData()
+    } catch (err) {
+      setPaymentError(
+        err instanceof Error
+          ? err.message
+          : 'Could not update payment settings.',
+      )
+    } finally {
+      setPaymentSaving(false)
+    }
+  }
+
+  const handleSaveStoreProfile = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault()
+    if (storeSaving || !storeName.trim()) return
+
+    setStoreSaving(true)
+    setStoreError('')
+    setStoreMessage('')
+
+    try {
+      const { error } = await supabase
+        .from('stores')
+        .update({
+          name: storeName.trim(),
+          phone: storePhone.trim() || null,
+          address_line: storeAddress.trim() || null,
+          city: storeCity.trim() || null,
+          state: storeState.trim() || null,
+          postal_code: storePostalCode.trim() || null,
+        })
+        .eq('id', storeId)
+
+      if (error) throw new Error(error.message)
+
+      setStoreMessage('Store profile updated.')
+      await onStoreUpdated()
+      await loadAdminData()
+    } catch (err) {
+      setStoreError(
+        err instanceof Error ? err.message : 'Could not update store profile.',
+      )
+    } finally {
+      setStoreSaving(false)
+    }
+  }
+
+  const handleAddMember = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (memberSaving) return
+
+    const trimmedUserId = newMemberUserId.trim()
+    if (!UUID_REGEX.test(trimmedUserId)) {
+      setMemberError(
+        'Enter a valid Supabase Auth User UUID (e.g. from Authentication → Users).',
+      )
+      return
+    }
+
+    setMemberSaving(true)
+    setMemberError('')
+    setMemberMessage('')
+
+    try {
+      const { error } = await supabase.from('store_members').insert({
+        store_id: storeId,
+        user_id: trimmedUserId,
+        role: newMemberRole,
+      })
+
+      if (error) throw new Error(error.message)
+
+      setNewMemberUserId('')
+      setNewMemberRole('staff')
+      setMemberMessage(`Added member with role "${newMemberRole}".`)
+      await loadAdminData()
+    } catch (err) {
+      setMemberError(
+        err instanceof Error
+          ? err.message
+          : 'Could not add store member. Verify the User UUID exists.',
+      )
+    } finally {
+      setMemberSaving(false)
+    }
+  }
+
+  const handleRemoveMember = async (member: StoreMemberRow) => {
+    if (memberSaving) return
+
+    if (member.user_id === currentUserId) {
+      setMemberError('You cannot remove your own active store membership.')
+      return
+    }
+
+    setMemberSaving(true)
+    setMemberError('')
+    setMemberMessage('')
+
+    try {
+      const { error } = await supabase
+        .from('store_members')
+        .delete()
+        .eq('id', member.id)
+        .eq('store_id', storeId)
+
+      if (error) throw new Error(error.message)
+
+      setMemberMessage('Store member removed.')
+      await loadAdminData()
+    } catch (err) {
+      setMemberError(
+        err instanceof Error ? err.message : 'Could not remove store member.',
+      )
+    } finally {
+      setMemberSaving(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <section className="entry-card">
+        <div className="lookup-loading">
+          <RefreshCw size={22} />
+          <p>Loading store administration...</p>
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section className="entry-card">
+      <div className="cart-heading">
+        <div>
+          <h2>Store &amp; Team Administration</h2>
+          <p>{storeDetails?.name ?? 'Store configuration & reports'}</p>
+        </div>
+
+        <button
+          className="secondary-button"
+          type="button"
+          disabled={loading}
+          onClick={() => void loadAdminData()}
+        >
+          <RefreshCw size={15} />
+          Refresh
+        </button>
+      </div>
+
+      {loadError && <p className="app-error">{loadError}</p>}
+
+      {/* 1. Sales & Order Summary */}
+      <div className="verification-record-box">
+        <strong style={{ fontSize: 14 }}>
+          <BarChart3
+            size={15}
+            style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+          />
+          Sales &amp; Order Overview
+        </strong>
+
+        <div className="store-stats" style={{ marginBottom: 4 }}>
+          <div className="stat-card">
+            <div>
+              <small>Paid Orders ({metrics.paidCount})</small>
+              <strong>{formatPrice(metrics.grossRevenue, 'INR')}</strong>
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div>
+              <small>Awaiting Cashier ({metrics.pendingCount})</small>
+              <strong>{formatPrice(metrics.pendingAmount, 'INR')}</strong>
+            </div>
+          </div>
+        </div>
+
+        <small style={{ color: '#647269' }}>
+          Closed / cancelled orders: {metrics.closedCount}
+        </small>
+      </div>
+
+      {/* 2. Payment Method Configuration */}
+      {paymentSettings && (
+        <form
+          className="verification-record-box"
+          onSubmit={event => void handleSavePayments(event)}
+        >
+          <strong style={{ fontSize: 14 }}>
+            <CreditCard
+              size={15}
+              style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+            />
+            Checkout Payment Methods
+          </strong>
+
+          <label className="catalog-checkbox-row">
+            <input
+              type="checkbox"
+              checked={paymentSettings.cashier_payment_enabled}
+              disabled={paymentSaving}
+              onChange={event =>
+                setPaymentSettings({
+                  ...paymentSettings,
+                  cashier_payment_enabled: event.target.checked,
+                })
+              }
+            />
+            <span>Enable Pay at Cashier Counter</span>
+          </label>
+
+          <label className="catalog-checkbox-row">
+            <input
+              type="checkbox"
+              checked={paymentSettings.online_payment_enabled}
+              disabled={paymentSaving}
+              onChange={event =>
+                setPaymentSettings({
+                  ...paymentSettings,
+                  online_payment_enabled: event.target.checked,
+                })
+              }
+            />
+            <span>Enable Online Payment</span>
+          </label>
+
+          {paymentSettings.online_payment_enabled && (
+            <div className="verification-gate-banner pending">
+              <div className="verification-gate-top">
+                <AlertTriangle size={16} />
+                <strong>Online payment webhook note</strong>
+              </div>
+              <p>
+                Keep Online Payment disabled unless your backend gateway calls{' '}
+                <code>record_verified_online_payment</code> after payment
+                settlement.
+              </p>
+            </div>
+          )}
+
+          {paymentError && <p className="app-error">{paymentError}</p>}
+          {paymentMessage && (
+            <p className="app-info-banner" role="status">
+              {paymentMessage}
+            </p>
+          )}
+
+          <button
+            className="secondary-button"
+            type="submit"
+            disabled={paymentSaving}
+            style={{ width: '100%' }}
+          >
+            <Save size={15} />
+            {paymentSaving ? 'Saving...' : 'Save Payment Settings'}
+          </button>
+        </form>
+      )}
+
+      {/* 3. Store Profile & Address */}
+      <form
+        className="verification-record-box"
+        onSubmit={event => void handleSaveStoreProfile(event)}
+      >
+        <strong style={{ fontSize: 14 }}>
+          <Store
+            size={15}
+            style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+          />
+          Store Profile &amp; Location
+        </strong>
+
+        <div className="policy-field">
+          <label className="manual-code-label" htmlFor="admin-store-name">
+            Store name *
+          </label>
+          <input
+            id="admin-store-name"
+            type="text"
+            value={storeName}
+            disabled={storeSaving}
+            onChange={event => setStoreName(event.target.value)}
+            required
+          />
+        </div>
+
+        <div className="policy-field">
+          <label className="manual-code-label" htmlFor="admin-store-phone">
+            Contact phone
+          </label>
+          <input
+            id="admin-store-phone"
+            type="text"
+            value={storePhone}
+            disabled={storeSaving}
+            onChange={event => setStorePhone(event.target.value)}
+            placeholder="+91 98765 43210"
+          />
+        </div>
+
+        <div className="policy-field">
+          <label className="manual-code-label" htmlFor="admin-store-address">
+            Street address
+          </label>
+          <input
+            id="admin-store-address"
+            type="text"
+            value={storeAddress}
+            disabled={storeSaving}
+            onChange={event => setStoreAddress(event.target.value)}
+            placeholder="Shop 4, Main Market Road"
+          />
+        </div>
+
+        <div className="verification-record-buttons">
+          <div className="policy-field">
+            <label className="manual-code-label" htmlFor="admin-store-city">
+              City
+            </label>
+            <input
+              id="admin-store-city"
+              type="text"
+              value={storeCity}
+              disabled={storeSaving}
+              onChange={event => setStoreCity(event.target.value)}
+            />
+          </div>
+
+          <div className="policy-field">
+            <label className="manual-code-label" htmlFor="admin-store-state">
+              State
+            </label>
+            <input
+              id="admin-store-state"
+              type="text"
+              value={storeState}
+              disabled={storeSaving}
+              onChange={event => setStoreState(event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="policy-field">
+          <label className="manual-code-label" htmlFor="admin-store-postal">
+            Postal code
+          </label>
+          <input
+            id="admin-store-postal"
+            type="text"
+            value={storePostalCode}
+            disabled={storeSaving}
+            onChange={event => setStorePostalCode(event.target.value)}
+          />
+        </div>
+
+        {storeError && <p className="app-error">{storeError}</p>}
+        {storeMessage && (
+          <p className="app-info-banner" role="status">
+            {storeMessage}
+          </p>
+        )}
+
+        <button
+          className="secondary-button"
+          type="submit"
+          disabled={storeSaving}
+          style={{ width: '100%' }}
+        >
+          <Save size={15} />
+          {storeSaving ? 'Saving...' : 'Save Store Profile'}
+        </button>
+      </form>
+
+      {/* 4. Staff & Role Management */}
+      <div className="verification-record-box">
+        <strong style={{ fontSize: 14 }}>
+          <Users
+            size={15}
+            style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+          />
+          Store Team &amp; Roles ({members.length})
+        </strong>
+
+        <div className="order-meta-box" style={{ marginTop: 4 }}>
+          {members.map(member => {
+            const isSelf = member.user_id === currentUserId
+            return (
+              <div className="order-meta-row" key={member.id}>
+                <span>
+                  <strong style={{ textTransform: 'uppercase' }}>
+                    {member.role}
+                  </strong>
+                  {isSelf ? ' (You)' : ''}
+                  <br />
+                  <small className="mono-id">{member.user_id}</small>
+                  <br />
+                  <small>Added {formatTimestamp(member.created_at)}</small>
+                </span>
+
+                {!isSelf && (
+                  <button
+                    type="button"
+                    className="danger-outline-button"
+                    style={{ width: 'auto', minHeight: 36, padding: '4px 10px' }}
+                    disabled={memberSaving}
+                    onClick={() => void handleRemoveMember(member)}
+                  >
+                    <Trash2 size={14} />
+                    Remove
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <form
+          className="policy-form"
+          style={{ marginTop: 8 }}
+          onSubmit={event => void handleAddMember(event)}
+        >
+          <div className="policy-field">
+            <label className="manual-code-label" htmlFor="new-member-uuid">
+              Assign staff/manager by Supabase User UUID
+            </label>
+            <input
+              id="new-member-uuid"
+              type="text"
+              value={newMemberUserId}
+              disabled={memberSaving}
+              onChange={event => setNewMemberUserId(event.target.value)}
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+            />
+          </div>
+
+          <div className="verification-record-buttons">
+            <select
+              className="policy-select"
+              value={newMemberRole}
+              disabled={memberSaving}
+              onChange={event =>
+                setNewMemberRole(event.target.value as StoreRole)
+              }
+              aria-label="Member role"
+            >
+              <option value="staff">Staff (Cashier &amp; Verify)</option>
+              <option value="manager">Manager (Full Ops)</option>
+              {currentRole === 'owner' && (
+                <option value="owner">Co-Owner</option>
+              )}
+            </select>
+
+            <button
+              className="primary-button"
+              type="submit"
+              disabled={memberSaving || !newMemberUserId.trim()}
+              style={{ minHeight: 45 }}
+            >
+              <UserPlus size={16} />
+              {memberSaving ? 'Adding...' : 'Assign Role'}
+            </button>
+          </div>
+        </form>
+
+        {memberError && <p className="app-error">{memberError}</p>}
+        {memberMessage && (
+          <p className="app-info-banner" role="status">
+            {memberMessage}
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}

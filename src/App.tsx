@@ -14,59 +14,29 @@ import {
   Search,
   LogOut,
   LockKeyhole,
-  Plus,
-  Minus,
-  Trash2,
-  ScanLine,
-  Package,
-  RefreshCw,
+  Boxes,
+  ReceiptText,
+  Settings2,
 } from 'lucide-react'
 
-import BarcodeScannerWasm from './BarcodeScannerWasm'
+import { CartScreen } from './components/customer/CartScreen'
+import { CheckoutScreen } from './components/customer/CheckoutScreen'
+import { OrderConfirmationScreen } from './components/customer/OrderConfirmationScreen'
+import { ScannerScreen } from './components/customer/ScannerScreen'
+import { ShoppingHome } from './components/customer/ShoppingHome'
+import { OwnerCatalogInventory } from './components/workspace/OwnerCatalogInventory'
+import { OwnerStoreAdmin } from './components/workspace/OwnerStoreAdmin'
+import { StaffOrdersWorkspace } from './components/workspace/StaffOrdersWorkspace'
 import { supabase } from './lib/supabase'
+import type {
+  CartItem,
+  CustomerScreen,
+  OrderSummary,
+  ProductInfo,
+  StoreInfo,
+  StoreProduct,
+} from './types/shopping'
 import './App.css'
-
-type StoreInfo = {
-  id: string
-  name: string
-  city: string | null
-  state: string | null
-}
-
-type StoreProduct = {
-  id: string
-  sku: string
-  price: number
-  currency_code: string
-  is_available: boolean
-}
-
-type ProductInfo = {
-  id: string
-  name: string
-  brand: string | null
-  unit_label: string | null
-  image_url: string | null
-  storeProduct: StoreProduct
-}
-
-type CartItem = {
-  id: string
-  session_id: string
-  store_product_id: string
-  quantity: number
-  unit_price_at_add: number
-  currency_code: string
-  store_products: {
-    sku: string | null
-    products: {
-      name: string
-      brand: string | null
-      unit_label: string | null
-      image_url: string | null
-    }
-  }
-}
 
 type ShoppingSession = {
   id: string
@@ -81,21 +51,9 @@ type StoreMembership = {
 }
 
 type AppMode = 'workspace' | 'customer'
-
-function formatPrice(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount)
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`
-  }
-}
+type WorkspaceTab = 'orders' | 'catalog' | 'admin'
 
 function App() {
-  console.log('QUICKCART APP IS RUNNING')
   const [stores, setStores] = useState<StoreInfo[]>([])
   const [selectedStore, setSelectedStore] = useState<StoreInfo | null>(null)
   const [showAllStores, setShowAllStores] = useState(false)
@@ -108,6 +66,7 @@ function App() {
   const [membershipLoading, setMembershipLoading] = useState(false)
   const [membershipError, setMembershipError] = useState('')
   const [appMode, setAppMode] = useState<AppMode>('customer')
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('orders')
 
   const [loading, setLoading] = useState(true)
   const [authLoading, setAuthLoading] = useState(false)
@@ -119,16 +78,23 @@ function App() {
 
   const [error, setError] = useState('')
   const [shoppingSessionId, setShoppingSessionId] = useState('')
+  const [customerScreen, setCustomerScreen] = useState<CustomerScreen>('home')
 
   const [scannedBarcode, setScannedBarcode] = useState('')
   const [product, setProduct] = useState<ProductInfo | null>(null)
   const [lookupLoading, setLookupLoading] = useState(false)
   const [productNotFound, setProductNotFound] = useState(false)
   const [lookupSource, setLookupSource] = useState<'barcode' | 'name'>('barcode')
+  const [lastAddedProductName, setLastAddedProductName] = useState('')
 
   const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [cartLoading, setCartLoading] = useState(false)
   const [cartActionLoading, setCartActionLoading] = useState(false)
+
+  const [activeOrderId, setActiveOrderId] = useState('')
+  const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null)
+  const [orderLoading, setOrderLoading] = useState(false)
+  const [orderError, setOrderError] = useState('')
 
   // Restore the Supabase authentication session.
   useEffect(() => {
@@ -157,6 +123,7 @@ function App() {
         setMembership(null)
         setMembershipError('')
         setAppMode('customer')
+        setWorkspaceTab('orders')
       }
     })
 
@@ -167,59 +134,45 @@ function App() {
   }, [])
 
   // Load active stores from Supabase.
-  useEffect(() => {
-    let mounted = true
+  const fetchActiveStores = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('stores')
+        .select('id, name, city, state')
+        .eq('is_active', true)
+        .order('name')
 
-    const loadStores = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('stores')
-          .select('id, name, city, state')
-          .eq('is_active', true)
-          .order('name')
-
-        if (error) {
-          throw new Error(error.message)
-        }
-
-        if (!mounted) return
-
-        const availableStores = (data ?? []) as StoreInfo[]
-
-        setStores(availableStores)
-
-        if (availableStores.length > 0) {
-          setSelectedStore(availableStores[0])
-        }
-      } catch (loadError) {
-        if (mounted) {
-          setError(
-            loadError instanceof Error
-              ? `Could not load stores: ${loadError.message}`
-              : 'Could not load stores.',
-          )
-        }
-      } finally {
-        if (mounted) setStoresLoaded(true)
+      if (error) {
+        throw new Error(error.message)
       }
-    }
 
-    void loadStores()
+      const availableStores = (data ?? []) as StoreInfo[]
+      setStores(availableStores)
 
-    return () => {
-      mounted = false
+      setSelectedStore(prev => {
+        if (prev) {
+          const refreshed = availableStores.find(s => s.id === prev.id)
+          if (refreshed) return refreshed
+        }
+        return availableStores[0] ?? null
+      })
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? `Could not load stores: ${loadError.message}`
+          : 'Could not load stores.',
+      )
+    } finally {
+      setStoresLoaded(true)
     }
   }, [])
 
+  useEffect(() => {
+    void fetchActiveStores()
+  }, [fetchActiveStores])
+
   // Resolve the signed-in user's store role from database membership, never email.
   useEffect(() => {
-    console.log('MEMBERSHIP EFFECT:', {
-      isAuthenticated,
-      authUserId,
-      storesLoaded,
-      storesCount: stores.length,
-    })
-
     if (!isAuthenticated || !authUserId || !storesLoaded) {
       setMembership(null)
       setMembershipLoading(false)
@@ -238,7 +191,6 @@ function App() {
           .select('store_id, role')
           .eq('user_id', authUserId)
 
-        console.log('MEMBERSHIP QUERY RESULT:', { data, error })
         if (error) throw new Error(error.message)
         if (cancelled) return
 
@@ -297,7 +249,10 @@ function App() {
     if (!isAuthenticated) {
       setSessionRestoreChecked(false)
       setShoppingSessionId('')
+      setCustomerScreen('home')
       setCartItems([])
+      setActiveOrderId('')
+      setActiveOrder(null)
       return
     }
 
@@ -341,6 +296,7 @@ function App() {
 
           setSelectedStore(matchingStore)
           setShoppingSessionId(session.id)
+          setCustomerScreen('home')
           setScannedBarcode('')
           setProduct(null)
           setProductNotFound(false)
@@ -366,16 +322,9 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [
-    isAuthenticated,
-    storesLoaded,
-    sessionRestoreChecked,
-    stores,
-  ])
+  }, [isAuthenticated, storesLoaded, sessionRestoreChecked, stores])
 
-  const handleLogin = async (
-    event: React.FormEvent<HTMLFormElement>,
-  ) => {
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
     setAuthLoading(true)
@@ -403,13 +352,19 @@ function App() {
     }
 
     setShoppingSessionId('')
+    setCustomerScreen('home')
     setMembership(null)
     setMembershipError('')
     setAppMode('customer')
+    setWorkspaceTab('orders')
     setScannedBarcode('')
     setProduct(null)
     setProductNotFound(false)
+    setLastAddedProductName('')
     setCartItems([])
+    setActiveOrderId('')
+    setActiveOrder(null)
+    setOrderError('')
     setSessionRestoreChecked(false)
   }
 
@@ -423,12 +378,9 @@ function App() {
     setShoppingLoading(true)
 
     try {
-      const { data, error } = await supabase.rpc(
-        'start_shopping_session',
-        {
-          p_store_id: selectedStore.id,
-        },
-      )
+      const { data, error } = await supabase.rpc('start_shopping_session', {
+        p_store_id: selectedStore.id,
+      })
 
       if (error) {
         throw new Error(error.message)
@@ -438,10 +390,15 @@ function App() {
         throw new Error('The database did not return a shopping session ID.')
       }
 
+      setActiveOrderId('')
+      setActiveOrder(null)
+      setOrderError('')
       setShoppingSessionId(data as string)
+      setCustomerScreen('home')
       setScannedBarcode('')
       setProduct(null)
       setProductNotFound(false)
+      setLastAddedProductName('')
     } catch (startError) {
       setError(
         startError instanceof Error
@@ -496,6 +453,60 @@ function App() {
     }
   }, [])
 
+  // Retrieve server-validated order and order_items under RLS.
+  const loadOrder = useCallback(async (orderId: string) => {
+    setOrderLoading(true)
+    setOrderError('')
+
+    try {
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          id,
+          order_number,
+          store_id,
+          status,
+          payment_method,
+          currency_code,
+          subtotal,
+          tax_amount,
+          discount_amount,
+          total_amount,
+          placed_at,
+          paid_at,
+          cancelled_at,
+          order_items (
+            id,
+            order_id,
+            product_name,
+            brand,
+            barcode,
+            sku,
+            quantity,
+            unit_price,
+            line_total,
+            currency_code
+          )
+        `)
+        .eq('id', orderId)
+        .single()
+
+      if (error) {
+        throw new Error(error.message)
+      }
+
+      setActiveOrder(data as unknown as OrderSummary)
+    } catch (loadError) {
+      setOrderError(
+        loadError instanceof Error
+          ? `Order created, but full details could not be loaded: ${loadError.message}`
+          : 'Order created, but full details could not be loaded.',
+      )
+    } finally {
+      setOrderLoading(false)
+    }
+  }, [])
+
   // Automatically load cart whenever a session is restored or started.
   useEffect(() => {
     if (shoppingSessionId) {
@@ -504,6 +515,22 @@ function App() {
       setCartItems([])
     }
   }, [shoppingSessionId, loadCart])
+
+  const resetLookupState = useCallback(() => {
+    setScannedBarcode('')
+    setProduct(null)
+    setProductNotFound(false)
+    setLookupSource('barcode')
+    setError('')
+  }, [])
+
+  const navigateCustomerScreen = useCallback((nextScreen: CustomerScreen) => {
+    setError('')
+    if (nextScreen !== 'scanner') {
+      setLastAddedProductName('')
+    }
+    setCustomerScreen(nextScreen)
+  }, [])
 
   // Look up a barcode against the selected store's catalogue.
   const handleScan = useCallback(
@@ -517,6 +544,7 @@ function App() {
       setLookupSource('barcode')
       setProduct(null)
       setProductNotFound(false)
+      setLastAddedProductName('')
       setLookupLoading(true)
       setError('')
 
@@ -593,12 +621,12 @@ function App() {
   )
 
   // A name-search result is already resolved to a store-specific product.
-  // It still uses the same add_cart_item RPC as barcode-scanned products.
   const handleSelectSearchedProduct = (selectedProduct: ProductInfo) => {
     setProduct(selectedProduct)
     setLookupSource('name')
     setScannedBarcode('PRODUCT_SEARCH')
     setProductNotFound(false)
+    setLastAddedProductName('')
     setError('')
   }
 
@@ -606,6 +634,7 @@ function App() {
   const handleAddToCart = async () => {
     if (!product || !shoppingSessionId) return
 
+    const addedName = product.name
     setError('')
     setCartActionLoading(true)
 
@@ -620,6 +649,7 @@ function App() {
 
       await loadCart(shoppingSessionId)
 
+      setLastAddedProductName(addedName)
       setProduct(null)
       setScannedBarcode('')
       setLookupSource('barcode')
@@ -635,10 +665,7 @@ function App() {
   }
 
   // Update quantity through the database RPC.
-  const handleQuantityChange = async (
-    cartItemId: string,
-    quantity: number,
-  ) => {
+  const handleQuantityChange = async (cartItemId: string, quantity: number) => {
     if (!shoppingSessionId || quantity < 1 || quantity > 99) return
 
     setError('')
@@ -689,9 +716,32 @@ function App() {
     }
   }
 
+  // Called after checkout_cart returns the new order UUID.
+  const handleOrderCreated = async (orderId: string) => {
+    setActiveOrderId(orderId)
+    setActiveOrder(null)
+    setShoppingSessionId('')
+    setCartItems([])
+    resetLookupState()
+    setCustomerScreen('confirmation')
+    await loadOrder(orderId)
+  }
+
+  // Cancel an unpaid order via cancel_unpaid_order RPC and reload its updated status.
+  const handleCancelUnpaidOrder = async (orderId: string) => {
+    const { error } = await supabase.rpc('cancel_unpaid_order', {
+      p_order_id: orderId,
+    })
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    await loadOrder(orderId)
+  }
+
   const cartTotal = cartItems.reduce(
-    (total, item) =>
-      total + Number(item.unit_price_at_add) * item.quantity,
+    (total, item) => total + Number(item.unit_price_at_add) * item.quantity,
     0,
   )
 
@@ -702,7 +752,11 @@ function App() {
 
   if (
     loading ||
-    (isAuthenticated && (!authUserId || !storesLoaded || membershipLoading || sessionRestoreLoading))
+    (isAuthenticated &&
+      (!authUserId ||
+        !storesLoaded ||
+        membershipLoading ||
+        sessionRestoreLoading))
   ) {
     return (
       <main className="app-shell auth-loading">
@@ -796,19 +850,36 @@ function App() {
       <main className="app-shell">
         <header className="topbar">
           <div className="brand">
-            <span className="brand-icon"><ShoppingCart size={22} /></span>
-            <div><strong>QuickCart</strong><small>ACCESS CHECK</small></div>
+            <span className="brand-icon">
+              <ShoppingCart size={22} />
+            </span>
+            <div>
+              <strong>QuickCart</strong>
+              <small>ACCESS CHECK</small>
+            </div>
           </div>
-          <button className="icon-button" aria-label="Sign out" onClick={handleLogout}>
+          <button
+            className="icon-button"
+            aria-label="Sign out"
+            onClick={handleLogout}
+          >
             <LogOut size={19} />
           </button>
         </header>
         <section className="auth-card">
           <ShieldCheck size={30} />
-          <h1>We couldn't verify your access</h1>
+          <h1>We couldn&apos;t verify your access</h1>
           <p>{membershipError}</p>
-          <p>Please retry after checking your connection. QuickCart won't assume a role when the membership check fails.</p>
-          <button className="primary-button" onClick={() => window.location.reload()}>Retry access check</button>
+          <p>
+            Please retry after checking your connection. QuickCart won&apos;t
+            assume a role when the membership check fails.
+          </p>
+          <button
+            className="primary-button"
+            onClick={() => window.location.reload()}
+          >
+            Retry access check
+          </button>
         </section>
       </main>
     )
@@ -816,6 +887,9 @@ function App() {
 
   // Store workspace for owners, managers and staff. Customer shopping remains a separate mode.
   if (membership && appMode === 'workspace') {
+    const isManagerOrOwner =
+      membership.role === 'owner' || membership.role === 'manager'
+
     const roleTitle =
       membership.role === 'owner'
         ? 'Owner workspace'
@@ -825,66 +899,202 @@ function App() {
 
     const roleDescription =
       membership.role === 'owner'
-        ? 'Manage your supermarket and oversee store operations.'
+        ? 'Manage products, inventory, verification policies, store profile, and cashier payments.'
         : membership.role === 'manager'
-          ? 'Coordinate store operations and support your team.'
-          : 'Access the store tools assigned to your staff role.'
+          ? 'Manage store catalogue, stock adjustments, team access, and cashier verification.'
+          : 'Verify customer carts and confirm pending cashier payments.'
 
     return (
       <main className="app-shell">
         <header className="topbar">
           <div className="brand">
-            <span className="brand-icon"><Store size={22} /></span>
-            <div><strong>QuickCart</strong><small>STORE WORKSPACE</small></div>
+            <span className="brand-icon">
+              <Store size={22} />
+            </span>
+            <div>
+              <strong>QuickCart</strong>
+              <small>STORE WORKSPACE</small>
+            </div>
           </div>
-          <button className="icon-button" aria-label="Sign out" onClick={handleLogout}>
+          <button
+            className="icon-button"
+            aria-label="Sign out"
+            onClick={handleLogout}
+          >
             <LogOut size={19} />
           </button>
         </header>
 
         <section className="intro">
-          <span className="location-badge"><ShieldCheck size={14} /> VERIFIED STORE ACCESS</span>
+          <span className="location-badge">
+            <ShieldCheck size={14} /> VERIFIED STORE ACCESS
+          </span>
           <h1>{roleTitle}</h1>
           <p>{roleDescription}</p>
         </section>
 
         <section className="featured-store">
           <div className="location-row">
-            <span className="location-badge"><Store size={13} /> YOUR STORE</span>
-            <span className="gps-status"><span className="status-dot" /> Membership active</span>
+            <span className="location-badge">
+              <Store size={13} /> YOUR STORE
+            </span>
+            <span className="gps-status">
+              <span className="status-dot" /> Membership active
+            </span>
           </div>
           <h2>{selectedStore?.name ?? 'Assigned store unavailable'}</h2>
           <div className="store-meta">
-            <span><MapPin size={15} /> {[selectedStore?.city, selectedStore?.state].filter(Boolean).join(', ') || 'Location not provided'}</span>
-            <span><Users size={15} /> Role: {membership.role}</span>
+            <span>
+              <MapPin size={15} />{' '}
+              {[selectedStore?.city, selectedStore?.state]
+                .filter(Boolean)
+                .join(', ') || 'Location not provided'}
+            </span>
+            <span>
+              <Users size={15} /> Role: {membership.role}
+            </span>
           </div>
-          {!selectedStore && (
-            <p className="app-error">Your membership exists, but its store is not available in the active store list. Contact the platform administrator.</p>
+          {!selectedStore ? (
+            <p className="app-error">
+              Your membership exists, but its store is not available in the
+              active store list. Contact the platform administrator.
+            </p>
+          ) : (
+            <div className="workspace-mode-switch">
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => setAppMode('customer')}
+                style={{ width: '100%' }}
+              >
+                <ShoppingCart size={17} /> Switch to customer shopping mode
+              </button>
+            </div>
           )}
         </section>
 
-        <section className="entry-card">
-          <div className="section-heading">
-            <Store size={20} />
-            <div><h2>Store operations</h2><p>Your access is determined by your database membership.</p></div>
+        {selectedStore && isManagerOrOwner && (
+          <div className="workspace-module-bar-three" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'orders'}
+              className={`staff-tab ${workspaceTab === 'orders' ? 'active' : ''}`}
+              onClick={() => setWorkspaceTab('orders')}
+            >
+              <ReceiptText size={15} />
+              Orders
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'catalog'}
+              className={`staff-tab ${workspaceTab === 'catalog' ? 'active' : ''}`}
+              onClick={() => setWorkspaceTab('catalog')}
+            >
+              <Boxes size={15} />
+              Stock
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === 'admin'}
+              className={`staff-tab ${workspaceTab === 'admin' ? 'active' : ''}`}
+              onClick={() => setWorkspaceTab('admin')}
+            >
+              <Settings2 size={15} />
+              Store &amp; Team
+            </button>
           </div>
-          <div className="store-stats">
-            <div className="stat-card"><Package size={19} /><div><small>Products & inventory</small><strong>Management module next</strong></div></div>
-            <div className="stat-card"><ShoppingCart size={19} /><div><small>Orders & checkout</small><strong>Management module next</strong></div></div>
-            <div className="stat-card"><Users size={19} /><div><small>Team & permissions</small><strong>{membership.role === 'owner' || membership.role === 'manager' ? 'Role permits team administration' : 'Staff access'}</strong></div></div>
-          </div>
-          <p className="cart-disclaimer">This is the role-aware workspace foundation. The operational modules are not active yet; we will implement them against the database permissions before exposing management actions.</p>
-          <button className="primary-button" type="button" onClick={() => setAppMode('customer')} disabled={!selectedStore}>
-            <ShoppingCart size={18} /> Switch to customer shopping <ChevronRight size={18} />
-          </button>
-        </section>
+        )}
 
-        <footer className="app-footer"><ShieldCheck size={14} /><span>QuickCart · Store access verified from membership</span></footer>
+        {selectedStore &&
+          (workspaceTab === 'catalog' && isManagerOrOwner ? (
+            <OwnerCatalogInventory
+              storeId={selectedStore.id}
+              storeName={selectedStore.name}
+            />
+          ) : workspaceTab === 'admin' && isManagerOrOwner && authUserId ? (
+            <OwnerStoreAdmin
+              storeId={selectedStore.id}
+              currentUserId={authUserId}
+              currentRole={membership.role}
+              onStoreUpdated={fetchActiveStores}
+            />
+          ) : (
+            <StaffOrdersWorkspace
+              storeId={selectedStore.id}
+              storeName={selectedStore.name}
+              role={membership.role}
+            />
+          ))}
+
+        <footer className="app-footer">
+          <ShieldCheck size={14} />
+          <span>QuickCart · Store access verified from membership</span>
+        </footer>
       </main>
     )
   }
 
-  // Active shopping session.
+  // Order confirmation / receipt screen (displayed immediately after checkout).
+  if (activeOrderId && customerScreen === 'confirmation') {
+    return (
+      <main className="app-shell">
+        <header className="topbar">
+          <div className="brand">
+            <span className="brand-icon">
+              <ShoppingCart size={22} />
+            </span>
+            <div>
+              <strong>QuickCart</strong>
+              <small>ORDER RECEIPT</small>
+            </div>
+          </div>
+
+          {membership && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setAppMode('workspace')}
+            >
+              <Store size={16} /> Workspace
+            </button>
+          )}
+          <button
+            className="icon-button"
+            aria-label="Sign out"
+            onClick={handleLogout}
+          >
+            <LogOut size={19} />
+          </button>
+        </header>
+
+        <OrderConfirmationScreen
+          storeName={selectedStore?.name ?? 'Your supermarket'}
+          order={activeOrder}
+          orderIdFallback={activeOrderId}
+          orderLoading={orderLoading}
+          orderError={orderError}
+          onRefreshOrder={() => loadOrder(activeOrderId)}
+          onCancelOrder={handleCancelUnpaidOrder}
+          onDone={() => {
+            setActiveOrderId('')
+            setActiveOrder(null)
+            setOrderError('')
+            setCustomerScreen('home')
+          }}
+        />
+
+        <footer className="app-footer">
+          <ShieldCheck size={14} />
+          <span>QuickCart · Secure shopping experience</span>
+        </footer>
+      </main>
+    )
+  }
+
+  // Active shopping session with dedicated screens: Home, Scanner, Cart, and Checkout.
   if (shoppingSessionId) {
     return (
       <main className="app-shell">
@@ -900,7 +1110,11 @@ function App() {
           </div>
 
           {membership && (
-            <button className="secondary-button" type="button" onClick={() => setAppMode('workspace')}>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => setAppMode('workspace')}
+            >
               <Store size={16} /> Workspace
             </button>
           )}
@@ -913,267 +1127,88 @@ function App() {
           </button>
         </header>
 
-        <section className="shopping-workspace">
-          <div className="shopping-store-heading">
-            <div>
-              <span className="location-badge">
-                <MapPin size={13} />
-                SHOPPING AT
-              </span>
-              <h1>{selectedStore?.name ?? 'Your supermarket'}</h1>
-            </div>
+        {error && <p className="app-error">{error}</p>}
 
-            <span className="cart-count">
-              <ShoppingCart size={16} />
-              {cartQuantity} items
-            </span>
-          </div>
+        {customerScreen === 'home' && (
+          <ShoppingHome
+            store={selectedStore}
+            cartQuantity={cartQuantity}
+            cartTotal={cartTotal}
+            currencyCode={cartItems[0]?.currency_code ?? 'INR'}
+            cartLoading={cartLoading}
+            onOpenScanner={() => {
+              resetLookupState()
+              navigateCustomerScreen('scanner')
+            }}
+            onOpenCart={() => navigateCustomerScreen('cart')}
+            onExitStore={() => {
+              resetLookupState()
+              setShoppingSessionId('')
+              setCustomerScreen('home')
+            }}
+          />
+        )}
 
-          {error && <p className="app-error">{error}</p>}
+        {customerScreen === 'scanner' && (
+          <ScannerScreen
+            storeId={selectedStore?.id ?? ''}
+            cartQuantity={cartQuantity}
+            scannedBarcode={scannedBarcode}
+            lookupSource={lookupSource}
+            product={product}
+            lookupLoading={lookupLoading}
+            productNotFound={productNotFound}
+            cartActionLoading={cartActionLoading}
+            lastAddedProductName={lastAddedProductName}
+            onScan={handleScan}
+            onProductSelect={handleSelectSearchedProduct}
+            onAddToCart={() => void handleAddToCart()}
+            onResetLookup={resetLookupState}
+            onBackHome={() => {
+              resetLookupState()
+              navigateCustomerScreen('home')
+            }}
+            onOpenCart={() => {
+              resetLookupState()
+              navigateCustomerScreen('cart')
+            }}
+          />
+        )}
 
-          {scannedBarcode ? (
-            <section className="product-result-card">
-              <div className="product-result-heading">
-                <div>
-                  <span className="location-badge">
-                    <ScanLine size={14} />
-                    {lookupSource === 'barcode' ? 'BARCODE LOOKUP' : 'PRODUCT NAME SEARCH'}
-                  </span>
-                  <h2>Product lookup</h2>
-                </div>
+        {customerScreen === 'cart' && (
+          <CartScreen
+            storeName={selectedStore?.name ?? 'Your supermarket'}
+            cartItems={cartItems}
+            cartQuantity={cartQuantity}
+            cartTotal={cartTotal}
+            cartLoading={cartLoading}
+            cartActionLoading={cartActionLoading}
+            checkoutNotice=""
+            onRefreshCart={() => void loadCart(shoppingSessionId)}
+            onQuantityChange={(itemId, qty) =>
+              void handleQuantityChange(itemId, qty)
+            }
+            onRemoveItem={itemId => void handleRemoveFromCart(itemId)}
+            onBackHome={() => navigateCustomerScreen('home')}
+            onOpenScanner={() => {
+              resetLookupState()
+              navigateCustomerScreen('scanner')
+            }}
+            onProceedToCheckout={() => navigateCustomerScreen('checkout')}
+          />
+        )}
 
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => {
-                    setScannedBarcode('')
-                    setProduct(null)
-                    setProductNotFound(false)
-                    setLookupSource('barcode')
-                    setError('')
-                  }}
-                >
-                  <RefreshCw size={16} />
-                  Scan again
-                </button>
-              </div>
-
-              <p className="barcode-value">
-                {lookupSource === 'barcode' ? scannedBarcode : 'Selected from product search'}
-              </p>
-
-              {lookupLoading && (
-                <div className="lookup-loading">
-                  <RefreshCw size={22} />
-                  <p>Finding product and store price...</p>
-                </div>
-              )}
-
-              {productNotFound && !lookupLoading && (
-                <div className="product-not-found">
-                  <Package size={32} />
-                  <h3>Product not found</h3>
-                  <p>
-                    This barcode is not registered as an available product
-                    at this supermarket.
-                  </p>
-                </div>
-              )}
-
-              {product && !lookupLoading && (
-                <div className="product-details">
-                  {product.image_url ? (
-                    <img
-                      className="product-image"
-                      src={product.image_url}
-                      alt={product.name}
-                    />
-                  ) : (
-                    <div className="product-image product-image-placeholder">
-                      <Package size={38} />
-                    </div>
-                  )}
-
-                  <div className="product-information">
-                    <span className="product-available">
-                      <span className="status-dot" />
-                      Available
-                    </span>
-
-                    <h3>{product.name}</h3>
-
-                    {product.brand && <p>{product.brand}</p>}
-
-                    {product.unit_label && <p>{product.unit_label}</p>}
-
-                    <p className="product-sku">
-                      SKU: {product.storeProduct.sku}
-                    </p>
-
-                    <strong className="product-price">
-                      {formatPrice(
-                        product.storeProduct.price,
-                        product.storeProduct.currency_code,
-                      )}
-                    </strong>
-                  </div>
-
-                  <button
-                    className="primary-button add-product-button"
-                    type="button"
-                    disabled={cartActionLoading}
-                    onClick={handleAddToCart}
-                  >
-                    <Plus size={19} />
-                    {cartActionLoading ? 'Adding...' : 'Add to Cart'}
-                  </button>
-                </div>
-              )}
-            </section>
-          ) : (
-            <section className="scanner-section">
-              <div className="scanner-section-heading">
-                <div>
-                  <h2>Scan a product</h2>
-                  <p>Point your camera at a product barcode.</p>
-                </div>
-              </div>
-
-              <BarcodeScannerWasm
-                storeId={selectedStore?.id ?? ''}
-                onScan={handleScan}
-                onProductSelect={handleSelectSearchedProduct}
-                onClose={() => setShoppingSessionId('')}
-              />
-            </section>
-          )}
-
-          <section className="cart-section">
-            <div className="cart-heading">
-              <div>
-                <h2>
-                  <ShoppingCart size={20} />
-                  Your Cart
-                </h2>
-                <p>
-                  {cartQuantity} item{cartQuantity === 1 ? '' : 's'} added
-                </p>
-              </div>
-
-              <button
-                className="secondary-button"
-                type="button"
-                disabled={cartLoading}
-                onClick={() => void loadCart(shoppingSessionId)}
-              >
-                <RefreshCw size={15} />
-                Refresh
-              </button>
-            </div>
-
-            {cartLoading ? (
-              <p className="cart-empty">Loading cart...</p>
-            ) : cartItems.length === 0 ? (
-              <div className="cart-empty">
-                <ShoppingCart size={32} />
-                <h3>Your cart is empty</h3>
-                <p>Scan a product to begin adding items.</p>
-              </div>
-            ) : (
-              <div className="cart-list">
-                {cartItems.map(item => (
-                  <article className="cart-item" key={item.id}>
-                    <div className="cart-item-information">
-                      <strong>{item.store_products.products.name}</strong>
-
-                      <small>
-                        {item.store_products.products.unit_label ?? ''}
-                      </small>
-
-                      <small>
-                        {formatPrice(
-                          Number(item.unit_price_at_add),
-                          item.currency_code,
-                        )} each
-                      </small>
-                    </div>
-
-                    <div className="cart-item-actions">
-                      <button
-                        className="quantity-button"
-                        type="button"
-                        aria-label="Decrease quantity"
-                        disabled={cartActionLoading}
-                        onClick={() => {
-                          if (item.quantity === 1) {
-                            void handleRemoveFromCart(item.id)
-                          } else {
-                            void handleQuantityChange(
-                              item.id,
-                              item.quantity - 1,
-                            )
-                          }
-                        }}
-                      >
-                        <Minus size={15} />
-                      </button>
-
-                      <strong>{item.quantity}</strong>
-
-                      <button
-                        className="quantity-button"
-                        type="button"
-                        aria-label="Increase quantity"
-                        disabled={cartActionLoading || item.quantity >= 99}
-                        onClick={() =>
-                          void handleQuantityChange(
-                            item.id,
-                            item.quantity + 1,
-                          )
-                        }
-                      >
-                        <Plus size={15} />
-                      </button>
-
-                      <button
-                        className="remove-cart-button"
-                        type="button"
-                        aria-label="Remove product"
-                        disabled={cartActionLoading}
-                        onClick={() => void handleRemoveFromCart(item.id)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-
-                    <strong className="cart-item-total">
-                      {formatPrice(
-                        Number(item.unit_price_at_add) * item.quantity,
-                        item.currency_code,
-                      )}
-                    </strong>
-                  </article>
-                ))}
-              </div>
-            )}
-
-            <div className="cart-total-row">
-              <span>Subtotal</span>
-              <strong>
-                {formatPrice(
-                  cartTotal,
-                  cartItems[0]?.currency_code ?? 'INR',
-                )}
-              </strong>
-            </div>
-
-            <p className="cart-disclaimer">
-              Final payable amount is calculated and validated by the
-              server during checkout. Taxes and applicable discounts are
-              not included in this subtotal.
-            </p>
-          </section>
-        </section>
+        {customerScreen === 'checkout' && (
+          <CheckoutScreen
+            storeId={selectedStore?.id ?? ''}
+            storeName={selectedStore?.name ?? 'Your supermarket'}
+            sessionId={shoppingSessionId}
+            cartItems={cartItems}
+            cartTotal={cartTotal}
+            onBackToCart={() => navigateCustomerScreen('cart')}
+            onOrderCreated={handleOrderCreated}
+          />
+        )}
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
@@ -1198,7 +1233,11 @@ function App() {
         </div>
 
         {membership && (
-          <button className="secondary-button" type="button" onClick={() => setAppMode('workspace')}>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => setAppMode('workspace')}
+          >
             <Store size={16} /> Workspace
           </button>
         )}
@@ -1212,7 +1251,7 @@ function App() {
       </header>
 
       <section className="intro">
-        <h1>Scan, Bag & Skip the Queue</h1>
+        <h1>Scan, Bag &amp; Skip the Queue</h1>
         <p>Shop in-store with a faster, simpler checkout experience.</p>
       </section>
 
@@ -1272,9 +1311,7 @@ function App() {
             disabled={shoppingLoading || sessionRestoreLoading}
           >
             <QrCode size={18} />
-            {shoppingLoading
-              ? 'Starting...'
-              : 'Start Shopping'}
+            {shoppingLoading ? 'Starting...' : 'Start Shopping'}
             <ChevronRight size={19} />
           </button>
         </section>
