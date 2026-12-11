@@ -27,6 +27,7 @@ import { ShoppingHome } from './components/customer/ShoppingHome'
 import { OwnerCatalogInventory } from './components/workspace/OwnerCatalogInventory'
 import { OwnerStoreAdmin } from './components/workspace/OwnerStoreAdmin'
 import { StaffOrdersWorkspace } from './components/workspace/StaffOrdersWorkspace'
+import { resolveStoreFromCode } from './lib/storeEntry'
 import { supabase } from './lib/supabase'
 import type {
   CartItem,
@@ -57,6 +58,17 @@ function App() {
   const [stores, setStores] = useState<StoreInfo[]>([])
   const [selectedStore, setSelectedStore] = useState<StoreInfo | null>(null)
   const [showAllStores, setShowAllStores] = useState(false)
+
+  // Store QR / deep-link / manual store code state (FR-002)
+  const [pendingDeepLinkCode, setPendingDeepLinkCode] = useState<string>(() => {
+    if (typeof window === 'undefined') return ''
+    const params = new URLSearchParams(window.location.search)
+    return params.get('store')?.trim() ?? ''
+  })
+  const [deepLinkNotice, setDeepLinkNotice] = useState('')
+  const [showStoreCodeEntry, setShowStoreCodeEntry] = useState(false)
+  const [storeCodeInput, setStoreCodeInput] = useState('')
+  const [storeCodeError, setStoreCodeError] = useState('')
 
   const [userEmail, setUserEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -133,12 +145,12 @@ function App() {
     }
   }, [])
 
-  // Load active stores from Supabase.
+  // Load active stores from Supabase (including slug for FR-002 deep-link entry).
   const fetchActiveStores = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('stores')
-        .select('id, name, city, state')
+        .select('id, name, slug, city, state')
         .eq('is_active', true)
         .order('name')
 
@@ -170,6 +182,31 @@ function App() {
   useEffect(() => {
     void fetchActiveStores()
   }, [fetchActiveStores])
+
+  // Apply ?store=<slug-or-id> deep link once active stores load (FR-002).
+  useEffect(() => {
+    if (!storesLoaded || !pendingDeepLinkCode) return
+
+    const matchedStore = resolveStoreFromCode(stores, pendingDeepLinkCode)
+    if (matchedStore) {
+      setSelectedStore(matchedStore)
+      setDeepLinkNotice(
+        `Store matched from QR / entry link: ${matchedStore.name}.`,
+      )
+      setStoreCodeError('')
+    } else {
+      setStoreCodeError(
+        `Store code "${pendingDeepLinkCode}" was not found or is inactive.`,
+      )
+      setShowStoreCodeEntry(true)
+    }
+
+    setPendingDeepLinkCode('')
+    if (typeof window !== 'undefined' && window.location.search.includes('store=')) {
+      const cleanUrl = `${window.location.pathname}${window.location.hash}`
+      window.history.replaceState({}, '', cleanUrl)
+    }
+  }, [storesLoaded, pendingDeepLinkCode, stores])
 
   // Resolve the signed-in user's store role from database membership, never email.
   useEffect(() => {
@@ -368,6 +405,25 @@ function App() {
     setSessionRestoreChecked(false)
   }
 
+  const handleApplyStoreCode = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setStoreCodeError('')
+    setDeepLinkNotice('')
+
+    const matched = resolveStoreFromCode(stores, storeCodeInput)
+    if (!matched) {
+      setStoreCodeError(
+        'No active supermarket matched that store code or entry link.',
+      )
+      return
+    }
+
+    setSelectedStore(matched)
+    setStoreCodeInput('')
+    setShowStoreCodeEntry(false)
+    setDeepLinkNotice(`Selected store: ${matched.name}.`)
+  }
+
   const handleStartShopping = async () => {
     if (!selectedStore) {
       setError('Please select a supermarket first.')
@@ -375,6 +431,7 @@ function App() {
     }
 
     setError('')
+    setDeepLinkNotice('')
     setShoppingLoading(true)
 
     try {
@@ -794,7 +851,11 @@ function App() {
           </div>
 
           <h1>Welcome back</h1>
-          <p>Sign in to start your supermarket shopping session.</p>
+          <p>
+            {pendingDeepLinkCode
+              ? `Sign in to open store "${pendingDeepLinkCode}".`
+              : 'Sign in to start your supermarket shopping session.'}
+          </p>
 
           <form onSubmit={handleLogin}>
             <label htmlFor="email">Email address</label>
@@ -1255,6 +1316,12 @@ function App() {
         <p>Shop in-store with a faster, simpler checkout experience.</p>
       </section>
 
+      {deepLinkNotice && (
+        <p className="app-info-banner" role="status">
+          {deepLinkNotice}
+        </p>
+      )}
+
       {error && <p className="app-error">{error}</p>}
 
       {selectedStore ? (
@@ -1266,7 +1333,7 @@ function App() {
             </span>
             <span className="gps-status">
               <span className="status-dot" />
-              Store available
+              Code: {selectedStore.slug}
             </span>
           </div>
 
@@ -1328,20 +1395,59 @@ function App() {
           <QrCode size={20} />
           <div>
             <h2>Store Entry</h2>
-            <p>Entry options depend on the selected supermarket.</p>
+            <p>Enter a store code or paste an entrance QR link.</p>
           </div>
         </div>
 
         <div className="entry-options">
-          <button className="secondary-button" disabled>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => {
+              setStoreCodeError('')
+              setShowStoreCodeEntry(true)
+            }}
+          >
             <QrCode size={17} />
-            Scan Store QR
+            Paste QR Link
           </button>
-          <button className="secondary-button" disabled>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => {
+              setStoreCodeError('')
+              setShowStoreCodeEntry(prev => !prev)
+            }}
+          >
             <Search size={17} />
             Enter Store Code
           </button>
         </div>
+
+        {showStoreCodeEntry && (
+          <form
+            className="manual-code-row"
+            style={{ marginTop: 12 }}
+            onSubmit={handleApplyStoreCode}
+          >
+            <input
+              type="text"
+              value={storeCodeInput}
+              onChange={event => setStoreCodeInput(event.target.value)}
+              placeholder="e.g. quickcart-demo-market"
+              aria-label="Store code or entry URL"
+            />
+            <button type="submit" disabled={!storeCodeInput.trim()}>
+              Select
+            </button>
+          </form>
+        )}
+
+        {storeCodeError && (
+          <p className="app-error" style={{ marginTop: 10 }}>
+            {storeCodeError}
+          </p>
+        )}
 
         <div className="camera-info">
           <span className="camera-icon">
@@ -1349,7 +1455,8 @@ function App() {
           </span>
           <strong>Store entry assistance</strong>
           <p>
-            Follow the instructions displayed at your supermarket’s entrance.
+            Scan the entrance QR poster with your phone camera to open your
+            supermarket directly in QuickCart.
           </p>
         </div>
       </section>
@@ -1380,13 +1487,16 @@ function App() {
                   {[store.city, store.state].filter(Boolean).join(', ')}
                 </p>
                 <div className="feature-tags">
-                  <span>Self-scan available</span>
+                  <span>Code: {store.slug}</span>
                 </div>
               </div>
 
               <button
                 className="select-button"
-                onClick={() => setSelectedStore(store)}
+                onClick={() => {
+                  setDeepLinkNotice('')
+                  setSelectedStore(store)
+                }}
               >
                 Select
               </button>

@@ -1,6 +1,7 @@
 export type StoreInfo = {
   id: string
   name: string
+  slug: string
   city: string | null
   state: string | null
 }
@@ -157,11 +158,18 @@ export type ManagedStoreProduct = {
       barcode_format: string | null
     }[]
   }
-  inventory: {
-    id: string
-    on_hand: number
-    reserved: number
-  }[]
+  inventory:
+    | {
+        id: string
+        on_hand: number
+        reserved: number
+      }[]
+    | {
+        id: string
+        on_hand: number
+        reserved: number
+      }
+    | null
 }
 
 export type InventoryMovementEntry = {

@@ -1840,3 +1840,22 @@
   gap: 8px;
   margin-top: 16px;
 }
+/* Store Entrance QR Preview (Day 2 - FR-002) */
+
+.store-qr-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #dce5de;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.store-qr-preview img {
+  width: 180px;
+  height: 180px;
+  display: block;
+}

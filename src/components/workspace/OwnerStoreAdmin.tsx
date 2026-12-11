@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   BarChart3,
+  Check,
+  Copy,
   CreditCard,
+  Download,
+  QrCode,
   RefreshCw,
   Save,
   Store,
@@ -10,6 +14,8 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
+import QRCode from 'qrcode'
+import { buildStoreEntryUrl } from '../../lib/storeEntry'
 import { supabase } from '../../lib/supabase'
 import {
   formatPrice,
@@ -65,6 +71,10 @@ export function OwnerStoreAdmin({
     pendingAmount: 0,
     closedCount: 0,
   })
+
+  // Store Entrance QR & Deep Link
+  const [qrDataUrl, setQrDataUrl] = useState('')
+  const [copiedLink, setCopiedLink] = useState(false)
 
   // Payment settings
   const [paymentSettings, setPaymentSettings] =
@@ -138,6 +148,21 @@ export function OwnerStoreAdmin({
       setStoreState(details.state ?? '')
       setStorePostalCode(details.postal_code ?? '')
 
+      const origin =
+        typeof window !== 'undefined'
+          ? window.location.origin
+          : 'https://quickcart.app'
+      const entryUrl = buildStoreEntryUrl(origin, details.slug)
+      const generatedQr = await QRCode.toDataURL(entryUrl, {
+        width: 240,
+        margin: 2,
+        color: {
+          dark: '#14251b',
+          light: '#ffffff',
+        },
+      })
+      setQrDataUrl(generatedQr)
+
       if (paymentRes.data) {
         setPaymentSettings(paymentRes.data as StorePaymentSettings)
       }
@@ -183,6 +208,26 @@ export function OwnerStoreAdmin({
   useEffect(() => {
     void loadAdminData()
   }, [loadAdminData])
+
+  const entryUrl = storeDetails
+    ? buildStoreEntryUrl(
+        typeof window !== 'undefined'
+          ? window.location.origin
+          : 'https://quickcart.app',
+        storeDetails.slug,
+      )
+    : ''
+
+  const handleCopyEntryUrl = async () => {
+    if (!entryUrl) return
+    try {
+      await navigator.clipboard.writeText(entryUrl)
+      setCopiedLink(true)
+      window.setTimeout(() => setCopiedLink(false), 2000)
+    } catch {
+      setCopiedLink(false)
+    }
+  }
 
   const handleSavePayments = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -369,7 +414,59 @@ export function OwnerStoreAdmin({
 
       {loadError && <p className="app-error">{loadError}</p>}
 
-      {/* 1. Sales & Order Summary */}
+      {/* 1. Store Entrance QR & Deep Link (FR-002) */}
+      {storeDetails && (
+        <div className="verification-record-box">
+          <strong style={{ fontSize: 14 }}>
+            <QrCode
+              size={15}
+              style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+            />
+            Store Entrance QR &amp; Deep Link
+          </strong>
+
+          <p style={{ margin: 0, fontSize: 12, color: '#647269' }}>
+            Display this QR code at your store entrance or share store code{' '}
+            <strong className="mono-id">{storeDetails.slug}</strong> so
+            customers open this branch directly.
+          </p>
+
+          {qrDataUrl && (
+            <div className="store-qr-preview">
+              <img
+                src={qrDataUrl}
+                alt={`Store entry QR code for ${storeDetails.name}`}
+              />
+              <small className="mono-id">{entryUrl}</small>
+            </div>
+          )}
+
+          <div className="verification-record-buttons">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void handleCopyEntryUrl()}
+            >
+              {copiedLink ? <Check size={15} /> : <Copy size={15} />}
+              {copiedLink ? 'Link Copied' : 'Copy Entry Link'}
+            </button>
+
+            {qrDataUrl && (
+              <a
+                className="secondary-button"
+                href={qrDataUrl}
+                download={`${storeDetails.slug}-entrance-qr.png`}
+                style={{ textDecoration: 'none' }}
+              >
+                <Download size={15} />
+                Download QR PNG
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 2. Sales & Order Summary */}
       <div className="verification-record-box">
         <strong style={{ fontSize: 14 }}>
           <BarChart3
@@ -400,7 +497,7 @@ export function OwnerStoreAdmin({
         </small>
       </div>
 
-      {/* 2. Payment Method Configuration */}
+      {/* 3. Payment Method Configuration */}
       {paymentSettings && (
         <form
           className="verification-record-box"
@@ -477,7 +574,7 @@ export function OwnerStoreAdmin({
         </form>
       )}
 
-      {/* 3. Store Profile & Address */}
+      {/* 4. Store Profile & Address */}
       <form
         className="verification-record-box"
         onSubmit={event => void handleSaveStoreProfile(event)}
@@ -591,7 +688,7 @@ export function OwnerStoreAdmin({
         </button>
       </form>
 
-      {/* 4. Staff & Role Management */}
+      {/* 5. Staff & Role Management */}
       <div className="verification-record-box">
         <strong style={{ fontSize: 14 }}>
           <Users
@@ -621,7 +718,11 @@ export function OwnerStoreAdmin({
                   <button
                     type="button"
                     className="danger-outline-button"
-                    style={{ width: 'auto', minHeight: 36, padding: '4px 10px' }}
+                    style={{
+                      width: 'auto',
+                      minHeight: 36,
+                      padding: '4px 10px',
+                    }}
                     disabled={memberSaving}
                     onClick={() => void handleRemoveMember(member)}
                   >
