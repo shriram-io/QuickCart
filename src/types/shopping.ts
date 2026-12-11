@@ -1,5 +1,6 @@
 export type StoreInfo = {
   id: string
+  organization_id?: string | null
   name: string
   slug: string
   city: string | null
@@ -8,6 +9,7 @@ export type StoreInfo = {
 
 export type StoreDetails = {
   id: string
+  organization_id?: string | null
   name: string
   slug: string
   description: string | null

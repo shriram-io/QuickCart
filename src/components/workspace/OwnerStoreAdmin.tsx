@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   BarChart3,
+  Building2,
   Check,
   Copy,
   CreditCard,
   Download,
+  PlusCircle,
   QrCode,
   RefreshCw,
   Save,
@@ -18,8 +20,15 @@ import QRCode from 'qrcode'
 import { buildStoreEntryUrl } from '../../lib/storeEntry'
 import { supabase } from '../../lib/supabase'
 import {
+  evaluateSubscriptionQuotas,
+  slugifyBranchName,
+  type OrganizationSummary,
+  type SubscriptionSummary,
+} from '../../lib/tenantSubscription'
+import {
   formatPrice,
   type StoreDetails,
+  type StoreInfo,
   type StoreMemberRow,
   type StorePaymentSettings,
   type StoreRole,
@@ -62,6 +71,25 @@ export function OwnerStoreAdmin({
 }: OwnerStoreAdminProps) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+
+  // Organization, Subscription & Branches (FR-024, FR-028)
+  const [organization, setOrganization] = useState<OrganizationSummary | null>(
+    null,
+  )
+  const [subscription, setSubscription] = useState<SubscriptionSummary | null>(
+    null,
+  )
+  const [orgBranches, setOrgBranches] = useState<StoreInfo[]>([])
+  const [orgMonthlyOrders, setOrgMonthlyOrders] = useState(0)
+  const [isChainAdmin, setIsChainAdmin] = useState(false)
+  const [showBranchForm, setShowBranchForm] = useState(false)
+  const [branchName, setBranchName] = useState('')
+  const [branchSlug, setBranchSlug] = useState('')
+  const [branchCity, setBranchCity] = useState('')
+  const [branchState, setBranchState] = useState('')
+  const [branchSaving, setBranchSaving] = useState(false)
+  const [branchMessage, setBranchMessage] = useState('')
+  const [branchError, setBranchError] = useState('')
 
   // Sales metrics
   const [metrics, setMetrics] = useState<OrderReportMetrics>({
@@ -114,7 +142,7 @@ export function OwnerStoreAdmin({
         supabase
           .from('stores')
           .select(
-            'id, name, slug, description, address_line, city, state, postal_code, phone, timezone, is_active',
+            'id, organization_id, name, slug, description, address_line, city, state, postal_code, phone, timezone, is_active',
           )
           .eq('id', storeId)
           .single(),
@@ -130,7 +158,7 @@ export function OwnerStoreAdmin({
           .order('created_at', { ascending: true }),
         supabase
           .from('orders')
-          .select('status, total_amount')
+          .select('status, total_amount, placed_at')
           .eq('store_id', storeId),
       ])
 
@@ -147,6 +175,59 @@ export function OwnerStoreAdmin({
       setStoreCity(details.city ?? '')
       setStoreState(details.state ?? '')
       setStorePostalCode(details.postal_code ?? '')
+
+      // Load organization, subscription, and sibling branches when organization_id is linked
+      if (details.organization_id) {
+        const [orgRes, subRes, branchesRes, orgMemberRes] = await Promise.all([
+          supabase
+            .from('organizations')
+            .select('id, name, slug, status')
+            .eq('id', details.organization_id)
+            .maybeSingle(),
+          supabase
+            .from('subscriptions')
+            .select(
+              'id, organization_id, plan_code, plan_name, status, max_stores, monthly_order_limit, current_period_start, current_period_end',
+            )
+            .eq('organization_id', details.organization_id)
+            .maybeSingle(),
+          supabase
+            .from('stores')
+            .select('id, organization_id, name, slug, city, state')
+            .eq('organization_id', details.organization_id)
+            .eq('is_active', true)
+            .order('name'),
+          supabase
+            .from('organization_members')
+            .select('role')
+            .eq('organization_id', details.organization_id)
+            .eq('user_id', currentUserId)
+            .maybeSingle(),
+        ])
+
+        setOrganization((orgRes.data as OrganizationSummary | null) ?? null)
+        const subData = (subRes.data as SubscriptionSummary | null) ?? null
+        setSubscription(subData)
+        setOrgBranches((branchesRes.data ?? []) as StoreInfo[])
+        setIsChainAdmin(
+          orgMemberRes.data?.role === 'chain_admin' ||
+            orgMemberRes.data?.role === 'billing_owner',
+        )
+
+        const periodStartMs = subData?.current_period_start
+          ? new Date(subData.current_period_start).getTime()
+          : 0
+        const periodOrders = (ordersRes.data ?? []).filter(row => {
+          if (!periodStartMs) return true
+          return new Date(row.placed_at).getTime() >= periodStartMs
+        }).length
+        setOrgMonthlyOrders(periodOrders)
+      } else {
+        setOrganization(null)
+        setSubscription(null)
+        setOrgBranches([])
+        setIsChainAdmin(false)
+      }
 
       const origin =
         typeof window !== 'undefined'
@@ -203,7 +284,7 @@ export function OwnerStoreAdmin({
     } finally {
       setLoading(false)
     }
-  }, [storeId])
+  }, [storeId, currentUserId])
 
   useEffect(() => {
     void loadAdminData()
@@ -226,6 +307,53 @@ export function OwnerStoreAdmin({
       window.setTimeout(() => setCopiedLink(false), 2000)
     } catch {
       setCopiedLink(false)
+    }
+  }
+
+  const handleCreateBranch = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault()
+    if (!organization || branchSaving) return
+
+    const cleanName = branchName.trim()
+    const cleanSlug = slugifyBranchName(branchSlug || cleanName)
+    if (!cleanName || !cleanSlug) {
+      setBranchError('Enter a valid branch name and URL slug.')
+      return
+    }
+
+    setBranchSaving(true)
+    setBranchError('')
+    setBranchMessage('')
+
+    try {
+      const { error } = await supabase.rpc('create_organization_branch', {
+        p_organization_id: organization.id,
+        p_name: cleanName,
+        p_slug: cleanSlug,
+        p_city: branchCity.trim() || null,
+        p_state: branchState.trim() || null,
+        p_address_line: null,
+        p_phone: null,
+      })
+
+      if (error) throw new Error(error.message)
+
+      setBranchName('')
+      setBranchSlug('')
+      setBranchCity('')
+      setBranchState('')
+      setShowBranchForm(false)
+      setBranchMessage(`Branch "${cleanName}" (${cleanSlug}) created.`)
+      await onStoreUpdated()
+      await loadAdminData()
+    } catch (err) {
+      setBranchError(
+        err instanceof Error ? err.message : 'Could not create branch.',
+      )
+    } finally {
+      setBranchSaving(false)
     }
   }
 
@@ -393,6 +521,14 @@ export function OwnerStoreAdmin({
     )
   }
 
+  const quota = subscription
+    ? evaluateSubscriptionQuotas(
+        subscription,
+        orgBranches.length,
+        orgMonthlyOrders,
+      )
+    : null
+
   return (
     <section className="entry-card">
       <div className="cart-heading">
@@ -413,6 +549,181 @@ export function OwnerStoreAdmin({
       </div>
 
       {loadError && <p className="app-error">{loadError}</p>}
+
+      {/* 0. Organization, Subscription Plan & Multi-Branch Governance (FR-024, FR-028) */}
+      {organization && subscription && quota && (
+        <div className="verification-record-box">
+          <div className="staff-order-card-top">
+            <strong style={{ fontSize: 14 }}>
+              <Building2
+                size={15}
+                style={{ verticalAlign: 'text-bottom', marginRight: 6 }}
+              />
+              {organization.name}
+            </strong>
+            <span
+              className={`order-status-badge ${
+                quota.isBillingActive ? 'paid' : 'cancelled'
+              }`}
+            >
+              {subscription.plan_name} · {subscription.status.toUpperCase()}
+            </span>
+          </div>
+
+          <div className="store-stats" style={{ marginBottom: 4 }}>
+            <div className="stat-card">
+              <div>
+                <small>Active Branches</small>
+                <strong>
+                  {quota.storesUsed} / {subscription.max_stores}
+                </strong>
+              </div>
+            </div>
+
+            <div className="stat-card">
+              <div>
+                <small>Monthly Checkouts</small>
+                <strong>
+                  {quota.monthlyOrdersUsed} / {subscription.monthly_order_limit}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          {orgBranches.length > 0 && (
+            <div className="order-meta-box">
+              <strong style={{ fontSize: 12 }}>Organization Branches</strong>
+              {orgBranches.map(branch => (
+                <div className="order-meta-row" key={branch.id}>
+                  <span>
+                    <strong>{branch.name}</strong> ({branch.slug})
+                  </span>
+                  <small>
+                    {[branch.city, branch.state].filter(Boolean).join(', ') ||
+                      'Active'}
+                  </small>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {isChainAdmin && quota.canCreateBranch && !showBranchForm && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setBranchError('')
+                setBranchMessage('')
+                setShowBranchForm(true)
+              }}
+              style={{ width: '100%' }}
+            >
+              <PlusCircle size={15} />
+              Add Organization Branch
+            </button>
+          )}
+
+          {showBranchForm && (
+            <form
+              className="policy-form"
+              onSubmit={event => void handleCreateBranch(event)}
+            >
+              <div className="policy-field">
+                <label className="manual-code-label" htmlFor="new-branch-name">
+                  Branch name *
+                </label>
+                <input
+                  id="new-branch-name"
+                  type="text"
+                  value={branchName}
+                  disabled={branchSaving}
+                  onChange={event => {
+                    const val = event.target.value
+                    setBranchName(val)
+                    setBranchSlug(slugifyBranchName(val))
+                  }}
+                  placeholder="e.g. QuickCart CIDCO Branch"
+                  required
+                />
+              </div>
+
+              <div className="policy-field">
+                <label className="manual-code-label" htmlFor="new-branch-slug">
+                  Store QR code slug *
+                </label>
+                <input
+                  id="new-branch-slug"
+                  type="text"
+                  value={branchSlug}
+                  disabled={branchSaving}
+                  onChange={event =>
+                    setBranchSlug(slugifyBranchName(event.target.value))
+                  }
+                  placeholder="quickcart-cidco-branch"
+                  required
+                />
+              </div>
+
+              <div className="verification-record-buttons">
+                <div className="policy-field">
+                  <label className="manual-code-label" htmlFor="new-branch-city">
+                    City
+                  </label>
+                  <input
+                    id="new-branch-city"
+                    type="text"
+                    value={branchCity}
+                    disabled={branchSaving}
+                    onChange={event => setBranchCity(event.target.value)}
+                  />
+                </div>
+
+                <div className="policy-field">
+                  <label
+                    className="manual-code-label"
+                    htmlFor="new-branch-state"
+                  >
+                    State
+                  </label>
+                  <input
+                    id="new-branch-state"
+                    type="text"
+                    value={branchState}
+                    disabled={branchSaving}
+                    onChange={event => setBranchState(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="verification-record-buttons">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  disabled={branchSaving}
+                  onClick={() => setShowBranchForm(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={branchSaving}
+                  style={{ minHeight: 45 }}
+                >
+                  {branchSaving ? 'Creating...' : 'Create Branch'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {branchError && <p className="app-error">{branchError}</p>}
+          {branchMessage && (
+            <p className="app-info-banner" role="status">
+              {branchMessage}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 1. Store Entrance QR & Deep Link (FR-002) */}
       {storeDetails && (
