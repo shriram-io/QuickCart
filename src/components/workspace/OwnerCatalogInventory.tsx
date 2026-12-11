@@ -1,15 +1,24 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  AlertTriangle,
   ArrowLeft,
   Barcode,
   Boxes,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
   History,
   PackagePlus,
   RefreshCw,
   Save,
   Search,
   Tag,
+  Upload,
 } from 'lucide-react'
+import {
+  getSampleCatalogCsv,
+  parseAndValidateCatalogCsv,
+} from '../../lib/csvCatalog'
 import { supabase } from '../../lib/supabase'
 import {
   formatPrice,
@@ -36,8 +45,6 @@ type InventorySnapshot = {
   reserved: number
 }
 
-// PostgREST returns a single object when store_product_id has a UNIQUE constraint,
-// or an array when modeled as 1-to-many. Normalize both shapes safely.
 function getInventorySnapshot(
   rawInventory: InventorySnapshot[] | InventorySnapshot | null | undefined,
 ): InventorySnapshot | null {
@@ -79,7 +86,7 @@ export function OwnerCatalogInventory({
   const [loadError, setLoadError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
 
-  // Add Product drawer/view
+  // Add Single Product view
   const [showAddForm, setShowAddForm] = useState(false)
   const [newName, setNewName] = useState('')
   const [newBrand, setNewBrand] = useState('')
@@ -90,6 +97,14 @@ export function OwnerCatalogInventory({
   const [newPrice, setNewPrice] = useState('')
   const [addSaving, setAddSaving] = useState(false)
   const [addError, setAddError] = useState('')
+
+  // Bulk CSV Import view (FR-022)
+  const [showCsvImport, setShowCsvImport] = useState(false)
+  const [csvText, setCsvText] = useState('')
+  const [csvFileName, setCsvFileName] = useState('')
+  const [csvImporting, setCsvImporting] = useState(false)
+  const [csvImportSummary, setCsvImportSummary] = useState('')
+  const [csvImportFailures, setCsvImportFailures] = useState<string[]>([])
 
   // Selected store_product detail view
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -118,6 +133,11 @@ export function OwnerCatalogInventory({
 
   const [detailSuccess, setDetailSuccess] = useState('')
   const [detailError, setDetailError] = useState('')
+
+  const csvPreview = useMemo(() => {
+    if (!csvText.trim()) return null
+    return parseAndValidateCatalogCsv(csvText)
+  }, [csvText])
 
   const loadCatalog = useCallback(async () => {
     if (!storeId) {
@@ -239,6 +259,99 @@ export function OwnerCatalogInventory({
   useEffect(() => {
     setAdjIdempotencyKey(createIdempotencyKey())
   }, [selectedId, adjReason, adjDirection, adjQuantity, adjNotes])
+
+  const handleDownloadSampleCsv = () => {
+    const blob = new Blob([getSampleCatalogCsv()], {
+      type: 'text/csv;charset=utf-8;',
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'quickcart-catalog-template.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleCsvFileSelected = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    setCsvFileName(file.name)
+    setCsvImportSummary('')
+    setCsvImportFailures([])
+
+    const content = await file.text()
+    setCsvText(content)
+    event.target.value = ''
+  }
+
+  const handleRunCsvImport = async () => {
+    if (!csvPreview || csvPreview.validRows.length === 0 || csvImporting) return
+
+    setCsvImporting(true)
+    setCsvImportSummary('')
+    setCsvImportFailures([])
+
+    let importedCount = 0
+    let stockedCount = 0
+    const rowFailures: string[] = []
+    const batchTag = csvFileName || 'CSV bulk import'
+
+    for (const row of csvPreview.validRows) {
+      try {
+        const { data: storeProductId, error: upsertError } = await supabase.rpc(
+          'upsert_store_catalog_product',
+          {
+            p_store_id: storeId,
+            p_name: row.name,
+            p_price: row.price,
+            p_sku: row.sku,
+            p_barcode: row.barcode,
+            p_barcode_format: null,
+            p_brand: row.brand,
+            p_category: row.category,
+            p_unit_label: row.unit_label,
+            p_image_url: null,
+            p_currency_code: 'INR',
+          },
+        )
+
+        if (upsertError) throw new Error(upsertError.message)
+        importedCount += 1
+
+        if (row.initial_stock > 0 && storeProductId) {
+          const { error: stockError } = await supabase.rpc(
+            'adjust_store_inventory',
+            {
+              p_store_product_id: storeProductId as string,
+              p_quantity_delta: row.initial_stock,
+              p_reason: 'receive',
+              p_notes: `Initial stock via ${batchTag} (row ${row.rowNumber})`,
+              p_idempotency_key: createIdempotencyKey(),
+            },
+          )
+          if (stockError) throw new Error(stockError.message)
+          stockedCount += 1
+        }
+      } catch (err) {
+        rowFailures.push(
+          `Row ${row.rowNumber} (${row.name}): ${
+            err instanceof Error ? err.message : 'Import error'
+          }`,
+        )
+      }
+    }
+
+    setCsvImportFailures(rowFailures)
+    setCsvImportSummary(
+      `Imported ${importedCount} of ${csvPreview.validRows.length} product(s)` +
+        (stockedCount > 0 ? ` and recorded initial stock for ${stockedCount}.` : '.'),
+    )
+    setCsvImporting(false)
+    await loadCatalog()
+  }
 
   const handleCreateProduct = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -741,7 +854,191 @@ export function OwnerCatalogInventory({
     )
   }
 
-  // Add Product Form View
+  // Bulk CSV Import View (FR-022)
+  if (showCsvImport) {
+    return (
+      <section className="entry-card">
+        <div className="customer-nav-bar">
+          <button
+            className="text-button"
+            type="button"
+            disabled={csvImporting}
+            onClick={() => {
+              setShowCsvImport(false)
+              setCsvImportSummary('')
+              setCsvImportFailures([])
+            }}
+          >
+            <ArrowLeft size={16} />
+            Back to Catalogue
+          </button>
+
+          <span className="location-badge">
+            <FileSpreadsheet size={13} />
+            BULK CSV IMPORT
+          </span>
+        </div>
+
+        <div className="cart-heading">
+          <div>
+            <h2>Import Products via CSV</h2>
+            <p>
+              Upload a spreadsheet for {storeName}. Required columns:{' '}
+              <code>name,price</code>. Optional:{' '}
+              <code>barcode,sku,brand,category,unit_label,initial_stock</code>.
+            </p>
+          </div>
+        </div>
+
+        <div className="verification-record-buttons">
+          <button
+            className="secondary-button"
+            type="button"
+            disabled={csvImporting}
+            onClick={handleDownloadSampleCsv}
+          >
+            <Download size={15} />
+            Download CSV Template
+          </button>
+
+          <label
+            className="secondary-button"
+            style={{ cursor: csvImporting ? 'not-allowed' : 'pointer' }}
+          >
+            <Upload size={15} />
+            {csvFileName ? csvFileName : 'Choose .CSV File'}
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              disabled={csvImporting}
+              onChange={event => void handleCsvFileSelected(event)}
+              style={{ display: 'none' }}
+            />
+          </label>
+        </div>
+
+        <div className="policy-field">
+          <label className="manual-code-label" htmlFor="csv-raw-textarea">
+            CSV rows (upload a file above or paste CSV directly)
+          </label>
+          <textarea
+            id="csv-raw-textarea"
+            rows={6}
+            value={csvText}
+            disabled={csvImporting}
+            onChange={event => {
+              setCsvText(event.target.value)
+              setCsvImportSummary('')
+              setCsvImportFailures([])
+            }}
+            placeholder={
+              'name,price,barcode,sku,brand,category,unit_label,initial_stock\n"Toor Dal 1kg",145.00,8901234567001,QC-DAL-101,"Tata Sampann",Staples,1kg,25'
+            }
+            style={{
+              width: '100%',
+              padding: '10px 12px',
+              borderRadius: 10,
+              border: '1px solid #cbd7cf',
+              fontFamily: 'monospace',
+              fontSize: 12,
+              resize: 'vertical',
+            }}
+          />
+        </div>
+
+        {csvPreview && csvPreview.headerError && (
+          <p className="app-error">{csvPreview.headerError}</p>
+        )}
+
+        {csvPreview && !csvPreview.headerError && (
+          <div className="verification-record-box">
+            <strong style={{ fontSize: 13 }}>
+              Pre-Import Validation Preview
+            </strong>
+
+            <div className="store-stats" style={{ marginBottom: 4 }}>
+              <div className="stat-card">
+                <div>
+                  <small>Ready to import</small>
+                  <strong>{csvPreview.validRows.length} row(s)</strong>
+                </div>
+              </div>
+              <div className="stat-card">
+                <div>
+                  <small>Validation errors</small>
+                  <strong>{csvPreview.errors.length} row(s)</strong>
+                </div>
+              </div>
+            </div>
+
+            {csvPreview.errors.length > 0 && (
+              <div className="verification-gate-banner pending">
+                <div className="verification-gate-top">
+                  <AlertTriangle size={15} />
+                  <strong>Rows skipped due to validation errors</strong>
+                </div>
+                {csvPreview.errors.slice(0, 6).map(err => (
+                  <p key={`${err.rowNumber}-${err.rawName}`}>
+                    Row {err.rowNumber} ({err.rawName}): {err.message}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {csvPreview.validRows.length > 0 && (
+              <div className="order-meta-box">
+                {csvPreview.validRows.slice(0, 5).map(row => (
+                  <div className="order-meta-row" key={row.rowNumber}>
+                    <span>
+                      <strong>{row.name}</strong>
+                      {row.barcode ? ` · ${row.barcode}` : ''}
+                      {row.initial_stock > 0
+                        ? ` · +${row.initial_stock} stock`
+                        : ''}
+                    </span>
+                    <strong>{formatPrice(row.price, 'INR')}</strong>
+                  </div>
+                ))}
+                {csvPreview.validRows.length > 5 && (
+                  <small style={{ color: '#647269' }}>
+                    + {csvPreview.validRows.length - 5} more valid row(s)...
+                  </small>
+                )}
+              </div>
+            )}
+
+            <button
+              className="primary-button"
+              type="button"
+              disabled={csvImporting || csvPreview.validRows.length === 0}
+              onClick={() => void handleRunCsvImport()}
+            >
+              <CheckCircle2 size={18} />
+              {csvImporting
+                ? 'Importing Products...'
+                : `Import ${csvPreview.validRows.length} Valid Product(s)`}
+            </button>
+          </div>
+        )}
+
+        {csvImportSummary && (
+          <p className="app-info-banner" role="status">
+            {csvImportSummary}
+          </p>
+        )}
+
+        {csvImportFailures.length > 0 && (
+          <div className="app-error">
+            {csvImportFailures.map(msg => (
+              <div key={msg}>{msg}</div>
+            ))}
+          </div>
+        )}
+      </section>
+    )
+  }
+
+  // Add Single Product Form View
   if (showAddForm) {
     return (
       <section className="entry-card">
@@ -927,6 +1224,18 @@ export function OwnerCatalogInventory({
             className="secondary-button"
             type="button"
             onClick={() => {
+              setCsvImportSummary('')
+              setCsvImportFailures([])
+              setShowCsvImport(true)
+            }}
+          >
+            <FileSpreadsheet size={15} />
+            Import CSV
+          </button>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => {
               setAddError('')
               setShowAddForm(true)
             }}
@@ -968,7 +1277,7 @@ export function OwnerCatalogInventory({
         <div className="cart-empty">
           <Boxes size={32} />
           <h3>No matching products found</h3>
-          <p>Add a product or clear your search filter.</p>
+          <p>Add a product, import a CSV, or clear your search filter.</p>
         </div>
       ) : (
         <div className="staff-order-list">
