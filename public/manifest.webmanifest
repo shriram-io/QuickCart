@@ -1,0 +1,19 @@
+{
+  "name": "QuickCart — Express Self-Scan Checkout",
+  "short_name": "QuickCart",
+  "description": "Scan barcodes, manage your cart, and skip the supermarket checkout queue.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f7f5",
+  "theme_color": "#14251b",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

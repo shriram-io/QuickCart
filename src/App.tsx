@@ -17,6 +17,7 @@ import {
   Boxes,
   ReceiptText,
   Settings2,
+  Download,
 } from 'lucide-react'
 
 import { CartScreen } from './components/customer/CartScreen'
@@ -27,6 +28,7 @@ import { ShoppingHome } from './components/customer/ShoppingHome'
 import { OwnerCatalogInventory } from './components/workspace/OwnerCatalogInventory'
 import { OwnerStoreAdmin } from './components/workspace/OwnerStoreAdmin'
 import { StaffOrdersWorkspace } from './components/workspace/StaffOrdersWorkspace'
+import { loadCachedReceipt, saveCachedReceipt } from './lib/pwaReceiptCache'
 import { resolveStoreFromCode } from './lib/storeEntry'
 import { supabase } from './lib/supabase'
 import type {
@@ -54,10 +56,19 @@ type StoreMembership = {
 type AppMode = 'workspace' | 'customer'
 type WorkspaceTab = 'orders' | 'catalog' | 'admin'
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
 function App() {
   const [stores, setStores] = useState<StoreInfo[]>([])
   const [selectedStore, setSelectedStore] = useState<StoreInfo | null>(null)
   const [showAllStores, setShowAllStores] = useState(false)
+
+  // PWA install prompt state (PRD §5, NFR-009)
+  const [installPromptEvent, setInstallPromptEvent] =
+    useState<BeforeInstallPromptEvent | null>(null)
 
   // Store QR / deep-link / manual store code state (FR-002)
   const [pendingDeepLinkCode, setPendingDeepLinkCode] = useState<string>(() => {
@@ -107,6 +118,33 @@ function App() {
   const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null)
   const [orderLoading, setOrderLoading] = useState(false)
   const [orderError, setOrderError] = useState('')
+
+  // Listen for browser PWA install prompt.
+  useEffect(() => {
+    const handleBeforeInstall = (event: Event) => {
+      event.preventDefault()
+      setInstallPromptEvent(event as BeforeInstallPromptEvent)
+    }
+    const handleAppInstalled = () => {
+      setInstallPromptEvent(null)
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall)
+    window.addEventListener('appinstalled', handleAppInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall)
+      window.removeEventListener('appinstalled', handleAppInstalled)
+    }
+  }, [])
+
+  const handleInstallPwa = async () => {
+    if (!installPromptEvent) return
+    await installPromptEvent.prompt()
+    const choice = await installPromptEvent.userChoice
+    if (choice.outcome === 'accepted') {
+      setInstallPromptEvent(null)
+    }
+  }
 
   // Restore the Supabase authentication session.
   useEffect(() => {
@@ -510,7 +548,7 @@ function App() {
     }
   }, [])
 
-  // Retrieve server-validated order and order_items under RLS.
+  // Retrieve server-validated order and order_items under RLS, with offline cached receipt fallback.
   const loadOrder = useCallback(async (orderId: string) => {
     setOrderLoading(true)
     setOrderError('')
@@ -552,13 +590,23 @@ function App() {
         throw new Error(error.message)
       }
 
-      setActiveOrder(data as unknown as OrderSummary)
+      const loadedOrder = data as unknown as OrderSummary
+      setActiveOrder(loadedOrder)
+      saveCachedReceipt(loadedOrder)
     } catch (loadError) {
-      setOrderError(
-        loadError instanceof Error
-          ? `Order created, but full details could not be loaded: ${loadError.message}`
-          : 'Order created, but full details could not be loaded.',
-      )
+      const cached = loadCachedReceipt(orderId)
+      if (cached) {
+        setActiveOrder(cached)
+        setOrderError(
+          'Showing offline cached receipt copy. Reconnect to verify live order status.',
+        )
+      } else {
+        setOrderError(
+          loadError instanceof Error
+            ? `Order created, but full details could not be loaded: ${loadError.message}`
+            : 'Order created, but full details could not be loaded.',
+        )
+      }
     } finally {
       setOrderLoading(false)
     }
@@ -843,6 +891,15 @@ function App() {
               <small>EXPRESS SELF-SCAN</small>
             </div>
           </div>
+          {installPromptEvent && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void handleInstallPwa()}
+            >
+              <Download size={15} /> Install App
+            </button>
+          )}
         </header>
 
         <section className="auth-card">
@@ -977,6 +1034,15 @@ function App() {
               <small>STORE WORKSPACE</small>
             </div>
           </div>
+          {installPromptEvent && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void handleInstallPwa()}
+            >
+              <Download size={15} /> Install
+            </button>
+          )}
           <button
             className="icon-button"
             aria-label="Sign out"
@@ -1293,6 +1359,15 @@ function App() {
           </div>
         </div>
 
+        {installPromptEvent && (
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => void handleInstallPwa()}
+          >
+            <Download size={15} /> Install
+          </button>
+        )}
         {membership && (
           <button
             className="secondary-button"
