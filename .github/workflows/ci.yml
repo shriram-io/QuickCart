@@ -21,4 +21,4 @@ jobs:
       - run: npm run build
         env:
           VITE_SUPABASE_URL: [https://placeholder-project.supabase.co](https://placeholder-project.supabase.co)
-          VITE_SUPABASE_ANON_KEY: placeholder-anon-key-for-ci-build
+          VITE_SUPABASE_PUBLISHABLE_KEY: placeholder-anon-key-for-ci-build
