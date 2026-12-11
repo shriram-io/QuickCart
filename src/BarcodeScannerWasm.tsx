@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef, useState } from 'react'
 import { readBarcodes } from 'zxing-wasm/reader'
 import { supabase } from './lib/supabase'
@@ -187,7 +188,6 @@ function BarcodeScannerWasm({ storeId, onScan, onProductSelect, onClose }: Props
         if (error) throw error
         if (cancelled) return
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const mapped: SearchProduct[] = (data ?? []).flatMap((row: any) => {
           const product = row.products
           if (!product) return []
@@ -524,7 +524,7 @@ const enhancedContext = enhancedCanvas.getContext('2d', {
 
             setDiagnostics(previous => ({
               ...previous,
-              resolution: `${width} ÃƒÆ’Ã¢â‚¬â€ ${height}`,
+              resolution: `${width} ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${height}`,
               attempts: previous.attempts + 1,
               detections:
                 previous.detections + results.length,
@@ -791,7 +791,7 @@ const enhancedContext = enhancedCanvas.getContext('2d', {
               >
                 <span style={{ display: 'grid', gap: 3 }}>
                   <strong>{suggestion.product.name}</strong>
-                  <small>{suggestion.barcode} Ãƒâ€šÃ‚Â· {suggestion.product.storeProduct.sku}</small>
+                  <small>{suggestion.barcode} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {suggestion.product.storeProduct.sku}</small>
                 </span>
                 <strong>
                   {new Intl.NumberFormat('en-IN', {
@@ -866,7 +866,7 @@ const enhancedContext = enhancedCanvas.getContext('2d', {
             )}
             <span style={{ flex: 1, display: 'grid', gap: 3 }}>
               <strong>{product.name}</strong>
-              <small>{[product.brand, product.unit_label, product.storeProduct.sku].filter(Boolean).join(' Ãƒâ€šÃ‚Â· ')}</small>
+              <small>{[product.brand, product.unit_label, product.storeProduct.sku].filter(Boolean).join(' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· ')}</small>
             </span>
             <strong>
               {new Intl.NumberFormat('en-IN', {
