@@ -187,7 +187,7 @@ function BarcodeScannerWasm({ storeId, onScan, onProductSelect, onClose }: Props
         if (error) throw error
         if (cancelled) return
 
-        const mapped: SearchProduct[] = (data ?? []).flatMap((row: any) => {
+        const mapped: SearchProduct[] = (data ?? []).flatMap((row: Record<string, unknown>) => {
           const product = row.products
           if (!product) return []
           return [{
