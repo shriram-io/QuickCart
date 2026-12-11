@@ -524,7 +524,7 @@ const enhancedContext = enhancedCanvas.getContext('2d', {
 
             setDiagnostics(previous => ({
               ...previous,
-              resolution: `${width} Ã— ${height}`,
+              resolution: `${width} Ãƒâ€” ${height}`,
               attempts: previous.attempts + 1,
               detections:
                 previous.detections + results.length,
@@ -791,7 +791,7 @@ const enhancedContext = enhancedCanvas.getContext('2d', {
               >
                 <span style={{ display: 'grid', gap: 3 }}>
                   <strong>{suggestion.product.name}</strong>
-                  <small>{suggestion.barcode} Â· {suggestion.product.storeProduct.sku}</small>
+                  <small>{suggestion.barcode} Ã‚Â· {suggestion.product.storeProduct.sku}</small>
                 </span>
                 <strong>
                   {new Intl.NumberFormat('en-IN', {
@@ -866,7 +866,7 @@ const enhancedContext = enhancedCanvas.getContext('2d', {
             )}
             <span style={{ flex: 1, display: 'grid', gap: 3 }}>
               <strong>{product.name}</strong>
-              <small>{[product.brand, product.unit_label, product.storeProduct.sku].filter(Boolean).join(' Â· ')}</small>
+              <small>{[product.brand, product.unit_label, product.storeProduct.sku].filter(Boolean).join(' Ã‚Â· ')}</small>
             </span>
             <strong>
               {new Intl.NumberFormat('en-IN', {
