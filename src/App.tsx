@@ -964,6 +964,16 @@ function App() {
               {authLoading ? 'Signing in...' : 'Sign in'}
               <ChevronRight size={18} />
             </button>
+
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={authLoading}
+              onClick={() => void handleGuestLogin()}
+              style={{ width: '100%', marginTop: '0.75rem', justifyContent: 'center' }}
+            >
+              {authLoading ? 'Starting guest session...' : 'Continue as Guest Shopper'}
+            </button>
           </form>
 
           <p className="auth-note">
