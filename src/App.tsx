@@ -416,6 +416,23 @@ function App() {
     }
   }
 
+  const handleGuestLogin = async () => {
+    setError('')
+    setAuthLoading(true)
+
+    try {
+      const { error } = await supabase.auth.signInAnonymously()
+      if (error) setError(error.message)
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!pendingDeepLinkCode || isAuthenticated || authLoading) return
+    void handleGuestLogin()
+  }, [pendingDeepLinkCode, isAuthenticated])
+
   const handleLogout = async () => {
     setError('')
 
