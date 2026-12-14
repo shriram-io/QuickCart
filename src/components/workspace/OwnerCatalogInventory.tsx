@@ -85,6 +85,7 @@ export function OwnerCatalogInventory({
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [catalogPage, setCatalogPage] = useState(1)
 
   // Add Single Product view
   const [showAddForm, setShowAddForm] = useState(false)
@@ -150,45 +151,56 @@ export function OwnerCatalogInventory({
     setLoadError('')
 
     try {
-      const { data, error } = await supabase
-        .from('store_products')
-        .select(`
-          id,
-          store_id,
-          product_id,
-          sku,
-          price,
-          currency_code,
-          is_available,
-          products!inner (
+      const pageSize = 1000
+      let from = 0
+      const allRows: ManagedStoreProduct[] = []
+      while (true) {
+        const { data, error } = await supabase
+          .from('store_products')
+          .select(`
             id,
-            name,
-            brand,
-            category,
-            unit_label,
-            image_url,
-            is_active,
-            product_barcodes (
+            store_id,
+            product_id,
+            sku,
+            price,
+            currency_code,
+            is_available,
+            products!inner (
               id,
-              barcode,
-              barcode_format
+              name,
+              brand,
+              category,
+              unit_label,
+              image_url,
+              is_active,
+              product_barcodes (
+                id,
+                barcode,
+                barcode_format
+              )
+            ),
+            inventory (
+              id,
+              on_hand,
+              reserved
             )
-          ),
-          inventory (
-            id,
-            on_hand,
-            reserved
-          )
-        `)
-        .eq('store_id', storeId)
-        .order('created_at', { ascending: false })
+          `)
+          .eq('store_id', storeId)
+          .order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1)
 
-      if (error) throw new Error(error.message)
+        if (error) throw new Error(error.message)
+        const batch = (data ?? []) as unknown as ManagedStoreProduct[]
+        allRows.push(...batch)
+        if (batch.length < pageSize) break
+        from += pageSize
+      }
 
-      const mapped = ((data ?? []) as unknown as ManagedStoreProduct[]).sort(
+      const mapped = allRows.sort(
         (a, b) => a.products.name.localeCompare(b.products.name),
       )
       setItems(mapped)
+      setCatalogPage(1)
     } catch (err) {
       setLoadError(
         err instanceof Error
@@ -1260,7 +1272,7 @@ export function OwnerCatalogInventory({
         <input
           type="search"
           value={searchQuery}
-          onChange={event => setSearchQuery(event.target.value)}
+          onChange={event => { setSearchQuery(event.target.value); setCatalogPage(1) }}
           placeholder="Search name, SKU, or barcode..."
           aria-label="Search store catalogue"
         />
@@ -1281,7 +1293,7 @@ export function OwnerCatalogInventory({
         </div>
       ) : (
         <div className="staff-order-list">
-          {filteredItems.map(item => {
+          {filteredItems.slice((catalogPage - 1) * 50, catalogPage * 50).map(item => {
             const inv = getInventorySnapshot(item.inventory)
             const onHand = inv?.on_hand ?? 0
             const reserved = inv?.reserved ?? 0
@@ -1334,6 +1346,7 @@ export function OwnerCatalogInventory({
               </button>
             )
           })}
+          {filteredItems.length > 50 && (<div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, gap: 8 }}><button className="secondary-button" type="button" disabled={catalogPage <= 1} onClick={() => setCatalogPage(p => Math.max(1, p - 1))}>Previous</button><small>Page {catalogPage} of {Math.ceil(filteredItems.length / 50)} ({filteredItems.length} SKUs)</small><button className="secondary-button" type="button" disabled={catalogPage >= Math.ceil(filteredItems.length / 50)} onClick={() => setCatalogPage(p => p + 1)}>Next</button></div>)}
         </div>
       )}
     </section>
