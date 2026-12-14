@@ -23,6 +23,7 @@ import {
 import { CartScreen } from './components/customer/CartScreen'
 import { CheckoutScreen } from './components/customer/CheckoutScreen'
 import { OrderConfirmationScreen } from './components/customer/OrderConfirmationScreen'
+import { OrderHistoryScreen } from './components/customer/OrderHistoryScreen'
 import { ScannerScreen } from './components/customer/ScannerScreen'
 import { ShoppingHome } from './components/customer/ShoppingHome'
 import { OwnerCatalogInventory } from './components/workspace/OwnerCatalogInventory'
@@ -1295,6 +1296,7 @@ function App() {
               navigateCustomerScreen('scanner')
             }}
             onOpenCart={() => navigateCustomerScreen('cart')}
+            onOpenHistory={() => navigateCustomerScreen('history')}
             onExitStore={() => {
               resetLookupState()
               setShoppingSessionId('')

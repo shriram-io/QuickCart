@@ -73,6 +73,7 @@ export type CustomerScreen =
   | 'cart'
   | 'checkout'
   | 'confirmation'
+  | 'history'
 
 export type PaymentMethod = 'cashier' | 'online'
 

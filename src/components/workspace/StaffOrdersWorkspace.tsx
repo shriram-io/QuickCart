@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CheckSquare,
   Clock,
+  Download,
   PackageCheck,
   RefreshCw,
   Search,
@@ -71,6 +72,8 @@ export function StaffOrdersWorkspace({
   const [workspaceSection, setWorkspaceSection] =
     useState<WorkspaceSection>('orders')
   const [activeTab, setActiveTab] = useState<OrderTab>('pending')
+  const [historyDateFilter, setHistoryDateFilter] = useState<'today' | '7d' | 'all'>('all')
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'paid' | 'cancelled'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [ordersLoading, setOrdersLoading] = useState(true)
@@ -149,7 +152,7 @@ export function StaffOrdersWorkspace({
         `)
         .eq('store_id', storeId)
         .order('placed_at', { ascending: false })
-        .limit(50)
+        .limit(250)
 
       if (error) throw new Error(error.message)
 

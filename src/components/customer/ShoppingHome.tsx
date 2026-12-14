@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ChevronRight,
   MapPin,
+  ReceiptText,
   ScanLine,
   ShoppingCart,
 } from 'lucide-react'
@@ -15,6 +16,7 @@ type ShoppingHomeProps = {
   cartLoading: boolean
   onOpenScanner: () => void
   onOpenCart: () => void
+  onOpenHistory: () => void
   onExitStore: () => void
 }
 
@@ -26,6 +28,7 @@ export function ShoppingHome({
   cartLoading,
   onOpenScanner,
   onOpenCart,
+  onOpenHistory,
   onExitStore,
 }: ShoppingHomeProps) {
   const locationLabel = [store?.city, store?.state].filter(Boolean).join(', ')
