@@ -2,7 +2,8 @@ import type { OrderSummary } from '../types/shopping'
 
 const STORAGE_KEY = 'quickcart_last_receipt_v1'
 const HISTORY_STORAGE_KEY = 'quickcart_receipt_history_v1'
-const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
+const MAX_AGE_MS = 24 * 60 * 60 * 1000 // 24 hours
+const HISTORY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
 const MAX_HISTORY_ITEMS = 25
 
 type CachedReceiptEnvelope = {
@@ -60,7 +61,7 @@ export function loadCachedReceiptHistory(
       .filter(
         item =>
           typeof item?.savedAt === 'number' &&
-          nowMs - item.savedAt <= MAX_AGE_MS &&
+          nowMs - item.savedAt <= HISTORY_MAX_AGE_MS &&
           Boolean(item?.order?.id),
       )
       .map(item => item.order as OrderSummary)
@@ -79,13 +80,6 @@ export function loadCachedReceipt(
 ): OrderSummary | null {
   if (!storage) return null
   try {
-    if (expectedOrderId) {
-      const historyMatch = loadCachedReceiptHistory(storage, nowMs).find(
-        item => item.id === expectedOrderId,
-      )
-      if (historyMatch) return historyMatch
-    }
-
     const raw = storage.getItem(STORAGE_KEY)
     if (!raw) return null
 
