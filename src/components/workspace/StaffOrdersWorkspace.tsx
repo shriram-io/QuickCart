@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+﻿import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   CheckSquare,
   Clock,
-  Download,
   PackageCheck,
   RefreshCw,
   Search,
@@ -36,7 +35,7 @@ type WorkspaceSection = 'orders' | 'policy'
 type OrderTab = 'pending' | 'history'
 
 function formatTimestamp(iso: string | null) {
-  if (!iso) return '—'
+  if (!iso) return 'â€”'
   try {
     return new Intl.DateTimeFormat('en-IN', {
       dateStyle: 'medium',
@@ -72,8 +71,6 @@ export function StaffOrdersWorkspace({
   const [workspaceSection, setWorkspaceSection] =
     useState<WorkspaceSection>('orders')
   const [activeTab, setActiveTab] = useState<OrderTab>('pending')
-  const [historyDateFilter, setHistoryDateFilter] = useState<'today' | '7d' | 'all'>('all')
-  const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'paid' | 'cancelled'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [ordersLoading, setOrdersLoading] = useState(true)
@@ -451,16 +448,16 @@ export function StaffOrdersWorkspace({
               }
             >
               <option value="mandatory">
-                Mandatory — Require verification on every checkout
+                Mandatory â€” Require verification on every checkout
               </option>
               <option value="risk_based">
-                Risk-based — Trigger on high amount or item count
+                Risk-based â€” Trigger on high amount or item count
               </option>
               <option value="random">
-                Random — Audit a percentage of checkouts
+                Random â€” Audit a percentage of checkouts
               </option>
               <option value="disabled">
-                Disabled — No mandatory verification block
+                Disabled â€” No mandatory verification block
               </option>
             </select>
 
@@ -470,7 +467,7 @@ export function StaffOrdersWorkspace({
                   className="manual-code-label"
                   htmlFor="random-check-percent"
                 >
-                  Random audit percentage (0–100%)
+                  Random audit percentage (0â€“100%)
                 </label>
                 <input
                   id="random-check-percent"
@@ -665,7 +662,7 @@ export function StaffOrdersWorkspace({
                 <AlertTriangle size={18} />
               )}
               <strong>
-                {formatVerificationType(latestVerification.verification_type)} ·{' '}
+                {formatVerificationType(latestVerification.verification_type)} Â·{' '}
                 {latestVerification.result.toUpperCase()}
               </strong>
             </div>
@@ -723,7 +720,7 @@ export function StaffOrdersWorkspace({
               </h3>
               <p>
                 {isPendingCashier
-                  ? 'Tap each item as you verify it in the customer’s basket.'
+                  ? 'Tap each item as you verify it in the customerâ€™s basket.'
                   : 'Recorded order item snapshot.'}
               </p>
             </div>
@@ -759,7 +756,7 @@ export function StaffOrdersWorkspace({
 
                   <span className="staff-verify-item-info">
                     <strong>
-                      {item.quantity} × {item.product_name}
+                      {item.quantity} Ã— {item.product_name}
                     </strong>
                     <small>
                       {[
@@ -768,7 +765,7 @@ export function StaffOrdersWorkspace({
                         item.barcode ? `Barcode ${item.barcode}` : null,
                       ]
                         .filter(Boolean)
-                        .join(' · ')}
+                        .join(' Â· ')}
                     </small>
                   </span>
 
@@ -859,7 +856,7 @@ export function StaffOrdersWorkspace({
                 .map(ev => (
                   <div className="order-meta-row" key={ev.id}>
                     <span>
-                      {ev.verification_type} → <strong>{ev.result}</strong>
+                      {ev.verification_type} â†’ <strong>{ev.result}</strong>
                       {ev.notes ? ` (${ev.notes})` : ''}
                     </span>
                     <small>{formatTimestamp(ev.created_at)}</small>
@@ -963,7 +960,7 @@ export function StaffOrdersWorkspace({
           <p>
             {storeName}
             {policySettings
-              ? ` · Policy: ${policySettings.policy_mode.replace('_', ' ')}`
+              ? ` Â· Policy: ${policySettings.policy_mode.replace('_', ' ')}`
               : ''}
           </p>
         </div>
@@ -1117,7 +1114,7 @@ export function StaffOrdersWorkspace({
 
                 <div className="staff-order-card-meta">
                   <span>
-                    {unitCount} item{unitCount === 1 ? '' : 's'} ·{' '}
+                    {unitCount} item{unitCount === 1 ? '' : 's'} Â·{' '}
                     {formatTimestamp(order.placed_at)}
                   </span>
                   <strong>
