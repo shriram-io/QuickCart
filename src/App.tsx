@@ -1362,9 +1362,25 @@ function App() {
             cartItems={cartItems}
             cartTotal={cartTotal}
             onBackToCart={() => navigateCustomerScreen('cart')}
-            onOrderCreated={handleOrderCreated}
-          />
-        )}
+        onOrderCreated={handleOrderCreated}
+      />
+    )}
+
+    {customerScreen === 'history' && (
+      <OrderHistoryScreen
+        storeName={selectedStore?.name ?? 'Your supermarket'}
+        onBackHome={() => navigateCustomerScreen('home')}
+        onOpenScanner={() => {
+          resetLookupState()
+          navigateCustomerScreen('scanner')
+        }}
+        onSelectOrder={order => {
+          setActiveOrderId(order.id)
+          setActiveOrder(order)
+          navigateCustomerScreen('confirmation')
+        }}
+      />
+    )}
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
