@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CheckSquare,
   Clock,
+  Download,
   PackageCheck,
   RefreshCw,
   Search,
@@ -71,6 +72,8 @@ export function StaffOrdersWorkspace({
   const [workspaceSection, setWorkspaceSection] =
     useState<WorkspaceSection>('orders')
   const [activeTab, setActiveTab] = useState<OrderTab>('pending')
+  const [historyDateFilter, setHistoryDateFilter] = useState<'today' | '7d' | 'all'>('all')
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | 'paid' | 'cancelled'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [ordersLoading, setOrdersLoading] = useState(true)
@@ -230,8 +233,8 @@ export function StaffOrdersWorkspace({
   )
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const visibleOrders = (
-    activeTab === 'pending' ? pendingOrders : historyOrders
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); const filteredHistoryOrders = historyOrders.filter(o => { if (historyStatusFilter === 'paid' && o.status !== 'paid') return false; if (historyStatusFilter === 'cancelled' && o.status !== 'cancelled' && o.status !== 'expired') return false; const ms = new Date(o.placed_at).getTime(); if (historyDateFilter === 'today' && ms < todayStart.getTime()) return false; if (historyDateFilter === '7d' && ms < Date.now() - 604800000) return false; return true; }); const historyPaidOrders = filteredHistoryOrders.filter(o => o.status === 'paid'); const historyRevenueTotal = historyPaidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0); const historyCurrency = filteredHistoryOrders[0]?.currency_code ?? orders[0]?.currency_code ?? 'INR'; const handleExportHistoryCsv = () => { const rows = filteredHistoryOrders.map(o => [o.order_number, o.status, o.payment_method, o.order_items.reduce((s, i) => s + i.quantity, 0), o.subtotal, o.tax_amount, o.total_amount, o.currency_code, o.placed_at, o.paid_at ?? ''].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')); const csv = ['Order Number,Status,Payment Method,Items,Subtotal,Tax,Total,Currency,Placed At,Paid At', ...rows].join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const a = document.createElement('a'); a.href = url; a.download = 'quickcart-orders-' + historyDateFilter + '.csv'; a.click(); URL.revokeObjectURL(url); }; const visibleOrders = (
+    activeTab === 'pending' ? pendingOrders : filteredHistoryOrders
   ).filter(order => {
     if (!normalizedQuery) return true
     return (
@@ -1016,7 +1019,7 @@ export function StaffOrdersWorkspace({
         </button>
       </div>
 
-      <div className="staff-search-row">
+      {activeTab === 'history' && (<div className="store-stats" style={{ marginBottom: 12 }}><div className="stat-card"><CheckCircle2 size={18} /><div><small>Paid orders ({historyDateFilter.toUpperCase()})</small><strong>{historyPaidOrders.length}</strong></div></div><div className="stat-card"><Banknote size={18} /><div><small>Collected revenue</small><strong>{formatPrice(historyRevenueTotal, historyCurrency)}</strong></div></div></div>)}{activeTab === 'history' && (<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}><select className="policy-select" style={{ width: 'auto', flex: '1 1 110px' }} value={historyDateFilter} onChange={e => setHistoryDateFilter(e.target.value as 'today' | '7d' | 'all')}><option value="today">Today</option><option value="7d">Last 7 Days</option><option value="all">All Dates</option></select><select className="policy-select" style={{ width: 'auto', flex: '1 1 110px' }} value={historyStatusFilter} onChange={e => setHistoryStatusFilter(e.target.value as 'all' | 'paid' | 'cancelled')}><option value="all">All Statuses</option><option value="paid">Paid Only</option><option value="cancelled">Cancelled / Expired</option></select><button className="secondary-button" type="button" disabled={filteredHistoryOrders.length === 0} onClick={handleExportHistoryCsv}><Download size={15} />Export CSV</button></div>)}<div className="staff-search-row">
         <Search size={16} />
         <input
           type="search"
