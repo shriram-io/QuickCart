@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quickcart-shell-v1'
+const CACHE_NAME = 'quickcart-shell-v2'
 const APP_SHELL_ASSETS = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg']
 
 self.addEventListener('install', event => {
@@ -28,7 +28,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return
 
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin) return
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
   // Network-first for HTML navigation so updated deployments load immediately.
   if (request.mode === 'navigate') {
