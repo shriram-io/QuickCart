@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ShoppingCart,
@@ -26,9 +27,9 @@ import { OrderConfirmationScreen } from './components/customer/OrderConfirmation
 import { OrderHistoryScreen } from './components/customer/OrderHistoryScreen'
 import { ScannerScreen } from './components/customer/ScannerScreen'
 import { ShoppingHome } from './components/customer/ShoppingHome'
-import { OwnerCatalogInventory } from './components/workspace/OwnerCatalogInventory'
-import { OwnerStoreAdmin } from './components/workspace/OwnerStoreAdmin'
-import { StaffOrdersWorkspace } from './components/workspace/StaffOrdersWorkspace'
+const OwnerCatalogInventory = lazy(() => import('./components/workspace/OwnerCatalogInventory').then(m => ({ default: m.OwnerCatalogInventory })))
+const OwnerStoreAdmin = lazy(() => import('./components/workspace/OwnerStoreAdmin').then(m => ({ default: m.OwnerStoreAdmin })))
+const StaffOrdersWorkspace = lazy(() => import('./components/workspace/StaffOrdersWorkspace').then(m => ({ default: m.StaffOrdersWorkspace })))
 import { loadCachedReceipt, saveCachedReceipt } from './lib/pwaReceiptCache'
 import { resolveStoreFromCode } from './lib/storeEntry'
 import { supabase } from './lib/supabase'
@@ -1045,6 +1046,9 @@ function App() {
 
   // Store workspace for owners, managers and staff. Customer shopping remains a separate mode.
   if (membership && appMode === 'workspace') {
+    return (
+      <Suspense fallback={<div className="lookup-loading"><p>Loading workspace...</p></div>}>
+        {(() => {
     const isManagerOrOwner =
       membership.role === 'owner' || membership.role === 'manager'
 
@@ -1201,6 +1205,9 @@ function App() {
           <span>QuickCart · Store access verified from membership</span>
         </footer>
       </main>
+    )
+        })()}
+      </Suspense>
     )
   }
 
