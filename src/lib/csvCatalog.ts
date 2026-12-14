@@ -127,7 +127,7 @@ export function parseAndValidateCatalogCsv(rawCsv: string): CatalogCsvParseResul
   const brandIdx = headers.indexOf('brand')
   const categoryIdx = headers.indexOf('category')
   const unitIdx = headers.indexOf('unit_label')
-  const stockIdx = headers.indexOf('initial_stock')
+  const stockIdx = ['initial_stock', 'on_hand', 'stock'].map(k => headers.indexOf(k)).find(idx => idx >= 0) ?? -1
 
   const validRows: ParsedCatalogCsvRow[] = []
   const errors: CatalogCsvRowError[] = []
