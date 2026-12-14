@@ -89,6 +89,7 @@ function App() {
   const [membership, setMembership] = useState<StoreMembership | null>(null)
   const [membershipLoading, setMembershipLoading] = useState(false)
   const [membershipError, setMembershipError] = useState('')
+  const [offlineExitReceipt] = useState<OrderSummary | null>(() => loadCachedReceipt())
   const [appMode, setAppMode] = useState<AppMode>('customer')
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('orders')
 
@@ -1026,6 +1027,17 @@ function App() {
           >
             Retry access check
           </button>
+          {offlineExitReceipt && (
+            <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid #d9e2dc', textAlign: 'left' }}>
+              <strong style={{ display: 'block', marginBottom: 4 }}>Offline Exit Receipt Pass</strong>
+              <p style={{ margin: '0 0 8px', fontSize: 14 }}>Order <strong>{offlineExitReceipt.order_number}</strong> &middot; {offlineExitReceipt.status.toUpperCase()} &middot; {offlineExitReceipt.currency_code} {Number(offlineExitReceipt.total_amount).toFixed(2)}</p>
+              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13 }}>
+                {offlineExitReceipt.order_items.map(item => (
+                  <li key={item.id}>{item.product_name} &times; {item.quantity}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       </main>
     )
