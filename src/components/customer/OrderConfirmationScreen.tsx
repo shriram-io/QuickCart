@@ -361,6 +361,34 @@ return (
           Payee: <strong>{storeUpi?.name}</strong> ({storeUpi?.id})
         </small>
 
+        <div style={{ display: 'flex', gap: '0.5rem', width: '100%', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="secondary-button"
+            style={{ flex: 1, minWidth: '140px' }}
+            onClick={() => {
+              if (storeUpi?.id) {
+                void navigator.clipboard?.writeText(storeUpi.id)
+                setPaymentMessage(`Copied UPI ID: ${storeUpi.id} — paste in PhonePe/GPay and pay ${formatPrice(Number(order?.total_amount ?? 0), order?.currency_code ?? 'INR')}.`)
+              }
+            }}
+          >
+            Copy UPI ID
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            style={{ flex: 1, minWidth: '140px' }}
+            onClick={() => {
+              const amt = Number(order?.total_amount ?? 0).toFixed(2)
+              void navigator.clipboard?.writeText(amt)
+              setPaymentMessage(`Copied exact amount: ${amt}`)
+            }}
+          >
+            Copy Amount ({Number(order?.total_amount ?? 0).toFixed(2)})
+          </button>
+        </div>
+
         <a
           href={upiIntentUri}
           className="primary-button"
@@ -374,11 +402,11 @@ return (
           }}
         >
           <ExternalLink size={18} />
-          Pay {formatPrice(Number(order?.total_amount ?? 0), order?.currency_code ?? 'INR')} via UPI App
+          Open UPI App ({formatPrice(Number(order?.total_amount ?? 0), order?.currency_code ?? 'INR')})
         </a>
 
         <small style={{ color: '#64748b' }}>
-          Opens GPay, PhonePe, Paytm, or BHIM with the exact total pre-filled. After paying, the cashier confirms your receipt in 1 tap.
+          Tip: Scan this QR from a counter display or use Copy UPI ID if your UPI app blocks direct browser links on personal UPI IDs.
         </small>
       </div>
     )}
