@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  Trash2,
   Tag,
   Upload,
 } from 'lucide-react'
@@ -113,6 +114,7 @@ export function OwnerCatalogInventory({
   const [editSku, setEditSku] = useState('')
   const [editAvailable, setEditAvailable] = useState(true)
   const [priceSaving, setPriceSaving] = useState(false)
+  const [removingProduct, setRemovingProduct] = useState(false)
 
   // Attach additional barcode
   const [extraBarcode, setExtraBarcode] = useState('')
@@ -464,6 +466,45 @@ export function OwnerCatalogInventory({
     }
   }
 
+  const handleRemoveStoreProduct = async () => {
+    if (!selectedItem || removingProduct || priceSaving) return
+
+    const confirmed = window.confirm(
+      `Remove "${selectedItem.products.name}" from this store? If it has never been ordered it will be deleted permanently; if past orders exist it will be hidden from customers.`,
+    )
+    if (!confirmed) return
+
+    setRemovingProduct(true)
+    setDetailError('')
+    setDetailSuccess('')
+
+    try {
+      const { data, error } = await supabase.rpc('remove_store_catalog_product', {
+        p_store_id: storeId,
+        p_store_product_id: selectedItem.id,
+      })
+
+      if (error) throw new Error(error.message)
+
+      const outcome = String(data ?? 'deleted')
+      const removedName = selectedItem.products.name
+      await loadCatalog()
+      if (outcome === 'hidden') {
+        setDetailSuccess(
+          `"${removedName}" has past orders, so it was hidden from customers to keep historical receipts intact.`,
+        )
+      } else {
+        setSelectedId(null)
+      }
+    } catch (err) {
+      setDetailError(
+        err instanceof Error ? err.message : 'Could not remove product from store.',
+      )
+    } finally {
+      setRemovingProduct(false)
+    }
+  }
+
   const handleAddBarcode = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!selectedItem || barcodeSaving || !extraBarcode.trim()) return
@@ -693,11 +734,22 @@ export function OwnerCatalogInventory({
           <button
             className="secondary-button"
             type="submit"
-            disabled={priceSaving}
+            disabled={priceSaving || removingProduct}
             style={{ width: '100%' }}
           >
             <Save size={15} />
             {priceSaving ? 'Saving...' : 'Save Price & Availability'}
+          </button>
+
+          <button
+            className="danger-outline-button"
+            type="button"
+            disabled={priceSaving || removingProduct}
+            onClick={() => void handleRemoveStoreProduct()}
+            style={{ width: '100%', marginTop: 8 }}
+          >
+            <Trash2 size={15} />
+            {removingProduct ? 'Removing...' : 'Remove Product from Store'}
           </button>
         </form>
 
