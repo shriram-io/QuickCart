@@ -434,7 +434,7 @@ function App() {
   useEffect(() => {
     if (!pendingDeepLinkCode || isAuthenticated || authLoading) return
     void handleGuestLogin()
-  }, [pendingDeepLinkCode, isAuthenticated])
+  }, [pendingDeepLinkCode, isAuthenticated, authLoading])
 
   const handleLogout = async () => {
     setError('')
