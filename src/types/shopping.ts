@@ -81,6 +81,8 @@ export type StorePaymentSettings = {
   store_id: string
   online_payment_enabled: boolean
   cashier_payment_enabled: boolean
+  merchant_upi_id?: string | null
+  merchant_upi_name?: string | null
 }
 
 export type VerificationPolicyMode =

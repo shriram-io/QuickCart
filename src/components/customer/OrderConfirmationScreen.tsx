@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import QRCode from 'qrcode'
 import {
 CheckCircle2,
 Clock,
 CreditCard,
+ExternalLink,
+QrCode,
 RefreshCw,
 ShoppingBag,
 Store,
@@ -54,6 +57,29 @@ document.body.appendChild(script)
 })
 }
 
+function buildUpiIntentUri(params: {
+upiId: string
+payeeName: string
+amount: number
+currencyCode: string
+orderRef: string
+}): string {
+const cleanUpi = params.upiId.trim()
+const cleanName = (params.payeeName.trim() || 'QuickCart Store').slice(0, 50)
+const formattedAmount = Math.max(0, Number(params.amount || 0)).toFixed(2)
+const cleanCurrency = (params.currencyCode || 'INR').trim().toUpperCase()
+const cleanNote = `Order ${params.orderRef}`.slice(0, 50)
+
+const query = new URLSearchParams({
+pa: cleanUpi,
+pn: cleanName,
+am: formattedAmount,
+cu: cleanCurrency,
+tn: cleanNote,
+})
+return `upi://pay?${query.toString()}`
+}
+
 type OrderConfirmationScreenProps = {
 storeName: string
 order: OrderSummary | null
@@ -80,6 +106,8 @@ const [cancelError, setCancelError] = useState('')
 const [launchingPay, setLaunchingPay] = useState(false)
 const [paymentMessage, setPaymentMessage] = useState('')
 const [awaitingWebhook, setAwaitingWebhook] = useState(false)
+const [storeUpi, setStoreUpi] = useState<{ id: string; name: string } | null>(null)
+const [upiQrDataUrl, setUpiQrDataUrl] = useState('')
 
 const status = order?.status ?? 'awaiting_cashier_payment'
 const isPaid = status === 'paid'
@@ -89,6 +117,68 @@ const isPendingPayment =
 status === 'awaiting_cashier_payment' || status === 'awaiting_payment'
 const canPayOnline = Boolean(order?.id) && isOnlineOrder && status === 'awaiting_payment'
 const canCancel = Boolean(order?.id) && isPendingPayment
+
+useEffect(() => {
+const storeId = order?.store_id
+if (!storeId || isPaid || isCancelled) return
+let active = true
+void supabase
+  .from('store_payment_settings')
+  .select('merchant_upi_id, merchant_upi_name')
+  .eq('store_id', storeId)
+  .maybeSingle()
+  .then(({ data }) => {
+    if (!active) return
+    const row = data as { merchant_upi_id?: string | null; merchant_upi_name?: string | null } | null
+    const upiId = row?.merchant_upi_id?.trim() ?? ''
+    if (upiId) {
+      setStoreUpi({
+        id: upiId,
+        name: row?.merchant_upi_name?.trim() || storeName,
+      })
+    } else {
+      setStoreUpi(null)
+    }
+  })
+return () => {
+  active = false
+}
+}, [order?.store_id, storeName, isPaid, isCancelled])
+
+const upiIntentUri = useMemo(() => {
+if (!storeUpi || !order || isPaid || isCancelled || Number(order.total_amount) <= 0) {
+  return ''
+}
+return buildUpiIntentUri({
+  upiId: storeUpi.id,
+  payeeName: storeUpi.name,
+  amount: Number(order.total_amount),
+  currencyCode: order.currency_code || 'INR',
+  orderRef: order.order_number || order.id,
+})
+}, [storeUpi, order, isPaid, isCancelled])
+
+useEffect(() => {
+if (!upiIntentUri) {
+  setUpiQrDataUrl('')
+  return
+}
+let active = true
+void QRCode.toDataURL(upiIntentUri, {
+  width: 220,
+  margin: 1,
+  errorCorrectionLevel: 'M',
+})
+  .then(url => {
+    if (active) setUpiQrDataUrl(url)
+  })
+  .catch(() => {
+    if (active) setUpiQrDataUrl('')
+  })
+return () => {
+  active = false
+}
+}, [upiIntentUri])
 
 useEffect(() => {
 if (!awaitingWebhook || isPaid || isCancelled) return
@@ -216,7 +306,9 @@ return (
             ? 'Order cancelled'
             : isOnlineOrder
               ? 'Complete your UPI / Online payment'
-              : 'Proceed to cashier counter'}
+              : upiIntentUri
+                ? 'Pay via UPI or at cashier counter'
+                : 'Proceed to cashier counter'}
       </h1>
 
       <p>
@@ -226,9 +318,70 @@ return (
             ? 'This order has been cancelled and any reserved stock has been released.'
             : isOnlineOrder
               ? 'Tap Pay Online Now below to pay via UPI, card, or wallet. Your receipt unlocks automatically once confirmed.'
-              : 'Show your order number at the cashier counter to verify your cart and complete payment.'}
+              : upiIntentUri
+                ? 'Tap Pay via UPI App below (exact bill amount autofilled) or scan the QR, then show your order reference at the counter for instant receipt verification.'
+                : 'Show your order number at the cashier counter to verify your cart and complete payment.'}
       </p>
     </div>
+
+    {upiIntentUri && !isOnlineOrder && (
+      <div
+        className="order-meta-box"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: '0.75rem',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}>
+          <QrCode size={18} />
+          <span>
+            Instant Store UPI Payment ({formatPrice(Number(order?.total_amount ?? 0), order?.currency_code ?? 'INR')})
+          </span>
+        </div>
+
+        {upiQrDataUrl && (
+          <img
+            src={upiQrDataUrl}
+            alt={`UPI QR code for ${storeUpi?.name ?? storeName}`}
+            style={{
+              width: '190px',
+              height: '190px',
+              borderRadius: '10px',
+              border: '1px solid #e2e8f0',
+              padding: '6px',
+              background: '#ffffff',
+            }}
+          />
+        )}
+
+        <small style={{ color: '#475569' }}>
+          Payee: <strong>{storeUpi?.name}</strong> ({storeUpi?.id})
+        </small>
+
+        <a
+          href={upiIntentUri}
+          className="primary-button"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.5rem',
+            textDecoration: 'none',
+            width: '100%',
+          }}
+        >
+          <ExternalLink size={18} />
+          Pay {formatPrice(Number(order?.total_amount ?? 0), order?.currency_code ?? 'INR')} via UPI App
+        </a>
+
+        <small style={{ color: '#64748b' }}>
+          Opens GPay, PhonePe, Paytm, or BHIM with the exact total pre-filled. After paying, the cashier confirms your receipt in 1 tap.
+        </small>
+      </div>
+    )}
 
     <div className="order-meta-box">
       <div className="order-meta-row">
@@ -250,7 +403,13 @@ return (
 
       <div className="order-meta-row">
         <span>Payment method</span>
-        <strong>{isOnlineOrder ? 'Online (UPI / Razorpay)' : 'Cashier Counter'}</strong>
+        <strong>
+          {isOnlineOrder
+            ? 'Online (UPI / Razorpay)'
+            : upiIntentUri
+              ? 'Store UPI / Cashier Counter'
+              : 'Cashier Counter'}
+        </strong>
       </div>
 
       <div className="order-meta-row">
@@ -335,7 +494,7 @@ return (
                 ? 'Total Paid'
                 : isOnlineOrder
                   ? 'Amount Due Online'
-                  : 'Amount Due at Cashier'}
+                  : 'Amount Due'}
             </span>
             <strong>
               {formatPrice(
@@ -394,7 +553,7 @@ return (
       )}
 
       <button
-        className={canPayOnline ? 'secondary-button' : 'primary-button'}
+        className={canPayOnline || upiIntentUri ? 'secondary-button' : 'primary-button'}
         type="button"
         disabled={cancelling || launchingPay}
         onClick={onDone}

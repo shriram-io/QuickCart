@@ -148,7 +148,7 @@ export function OwnerStoreAdmin({
           .single(),
         supabase
           .from('store_payment_settings')
-          .select('store_id, online_payment_enabled, cashier_payment_enabled')
+          .select('store_id, online_payment_enabled, cashier_payment_enabled, merchant_upi_id, merchant_upi_name')
           .eq('store_id', storeId)
           .maybeSingle(),
         supabase
@@ -383,6 +383,8 @@ export function OwnerStoreAdmin({
         .update({
           cashier_payment_enabled: paymentSettings.cashier_payment_enabled,
           online_payment_enabled: paymentSettings.online_payment_enabled,
+          merchant_upi_id: paymentSettings.merchant_upi_id?.trim() || null,
+          merchant_upi_name: paymentSettings.merchant_upi_name?.trim() || null,
         })
         .eq('store_id', storeId)
 
@@ -852,7 +854,40 @@ export function OwnerStoreAdmin({
             <span>Enable Online Payment</span>
           </label>
 
-          {paymentSettings.online_payment_enabled && (
+      <div className="catalog-field-grid" style={{ marginTop: '0.75rem' }}>
+        <label className="field-label">
+          <span>Store UPI ID (VPA) for Instant Autofill Checkout</span>
+          <input
+            type="text"
+            placeholder="e.g. mystore@ybl or 9876543210@okbizaxis"
+            value={paymentSettings.merchant_upi_id ?? ''}
+            disabled={paymentSaving}
+            onChange={event =>
+              setPaymentSettings({
+                ...paymentSettings,
+                merchant_upi_id: event.target.value,
+              })
+            }
+          />
+        </label>
+        <label className="field-label">
+          <span>UPI Merchant Display Name</span>
+          <input
+            type="text"
+            placeholder="e.g. QuickCart Supermarket"
+            value={paymentSettings.merchant_upi_name ?? ''}
+            disabled={paymentSaving}
+            onChange={event =>
+              setPaymentSettings({
+                ...paymentSettings,
+                merchant_upi_name: event.target.value,
+              })
+            }
+          />
+        </label>
+      </div>
+
+      {paymentSettings.online_payment_enabled && (
             <div className="verification-gate-banner pending">
               <div className="verification-gate-top">
                 <AlertTriangle size={16} />
