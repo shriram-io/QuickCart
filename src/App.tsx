@@ -1354,15 +1354,14 @@ return () => {
               placeholder="Store name (e.g., Laxmi Supermart)"
               value={newStoreName}
               onChange={e => {
-                setNewStoreName(e.target.value)
-                if (!newStoreSlug) {
-                  setNewStoreSlug(
-                    e.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '-')
-                      .replace(/^-+|-+$/g, ''),
-                  )
-                }
+                const nextName = e.target.value
+                setNewStoreName(nextName)
+                setNewStoreSlug(
+                  nextName
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, ''),
+                )
               }}
               required
             />
