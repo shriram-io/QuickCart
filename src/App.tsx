@@ -96,6 +96,8 @@ function App() {
 
   const [loading, setLoading] = useState(true)
   const [authLoading, setAuthLoading] = useState(false)
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
+  const [authNotice, setAuthNotice] = useState('')
   const [shoppingLoading, setShoppingLoading] = useState(false)
 
   const [storesLoaded, setStoresLoaded] = useState(false)
@@ -408,6 +410,18 @@ function App() {
     setAuthLoading(true)
 
     try {
+      setAuthNotice('')
+      if (authMode === 'signup') {
+        const { error } = await supabase.auth.signUp({
+          email: userEmail.trim(),
+          password,
+        })
+        if (error) throw new Error(error.message)
+        setAuthNotice('Account created! Check your email to confirm (if required), then sign in.')
+        setAuthMode('signin')
+        setPassword('')
+        return
+      }
       const { error } = await supabase.auth.signInWithPassword({
         email: userEmail.trim(),
         password,
@@ -998,8 +1012,33 @@ return () => {
               type="submit"
               disabled={authLoading}
             >
-              {authLoading ? 'Signing in...' : 'Sign in'}
+              {authLoading
+                ? authMode === 'signup'
+                  ? 'Creating account...'
+                  : 'Signing in...'
+                : authMode === 'signup'
+                  ? 'Create account'
+                  : 'Sign in'}
               <ChevronRight size={18} />
+            </button>
+            {authNotice && (
+              <p className="store-code-notice" style={{ marginTop: '0.5rem' }}>
+                {authNotice}
+              </p>
+            )}
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ marginTop: '0.5rem' }}
+              onClick={() => {
+                setAuthMode(prev => (prev === 'signin' ? 'signup' : 'signin'))
+                setError('')
+                setAuthNotice('')
+              }}
+            >
+              {authMode === 'signin'
+                ? 'New store owner? Create account'
+                : 'Already have an account? Sign in'}
             </button>
 
             <button
