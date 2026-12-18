@@ -22,11 +22,11 @@ import {
 } from 'lucide-react'
 
 import { CartScreen } from './components/customer/CartScreen'
-import { CheckoutScreen } from './components/customer/CheckoutScreen'
-import { OrderConfirmationScreen } from './components/customer/OrderConfirmationScreen'
-import { OrderHistoryScreen } from './components/customer/OrderHistoryScreen'
-import { ScannerScreen } from './components/customer/ScannerScreen'
 import { ShoppingHome } from './components/customer/ShoppingHome'
+const CheckoutScreen = lazy(() => import('./components/customer/CheckoutScreen').then(m => ({ default: m.CheckoutScreen })))
+const OrderConfirmationScreen = lazy(() => import('./components/customer/OrderConfirmationScreen').then(m => ({ default: m.OrderConfirmationScreen })))
+const OrderHistoryScreen = lazy(() => import('./components/customer/OrderHistoryScreen').then(m => ({ default: m.OrderHistoryScreen })))
+const ScannerScreen = lazy(() => import('./components/customer/ScannerScreen').then(m => ({ default: m.ScannerScreen })))
 const OwnerCatalogInventory = lazy(() => import('./components/workspace/OwnerCatalogInventory').then(m => ({ default: m.OwnerCatalogInventory })))
 const OwnerStoreAdmin = lazy(() => import('./components/workspace/OwnerStoreAdmin').then(m => ({ default: m.OwnerStoreAdmin })))
 const StaffOrdersWorkspace = lazy(() => import('./components/workspace/StaffOrdersWorkspace').then(m => ({ default: m.StaffOrdersWorkspace })))
@@ -1278,7 +1278,7 @@ return () => {
           </button>
         </header>
 
-        <OrderConfirmationScreen
+        <Suspense fallback={<div className="lookup-loading"><p>Loading receipt...</p></div>}><OrderConfirmationScreen
           storeName={selectedStore?.name ?? 'Your supermarket'}
           order={activeOrder}
           orderIdFallback={activeOrderId}
@@ -1292,7 +1292,7 @@ return () => {
             setOrderError('')
             setCustomerScreen('home')
           }}
-        />
+        /></Suspense>
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
@@ -1359,7 +1359,7 @@ return () => {
         )}
 
         {customerScreen === 'scanner' && (
-          <ScannerScreen
+          <Suspense fallback={<div className="lookup-loading"><p>Loading scanner...</p></div>}><ScannerScreen
             storeId={selectedStore?.id ?? ''}
             cartQuantity={cartQuantity}
             scannedBarcode={scannedBarcode}
@@ -1381,7 +1381,7 @@ return () => {
               resetLookupState()
               navigateCustomerScreen('cart')
             }}
-          />
+          /></Suspense>
         )}
 
         {customerScreen === 'cart' && (
@@ -1408,7 +1408,7 @@ return () => {
         )}
 
         {customerScreen === 'checkout' && (
-          <CheckoutScreen
+          <Suspense fallback={<div className="lookup-loading"><p>Loading checkout...</p></div>}><CheckoutScreen
             storeId={selectedStore?.id ?? ''}
             storeName={selectedStore?.name ?? 'Your supermarket'}
             sessionId={shoppingSessionId}
@@ -1416,11 +1416,11 @@ return () => {
             cartTotal={cartTotal}
             onBackToCart={() => navigateCustomerScreen('cart')}
         onOrderCreated={handleOrderCreated}
-      />
+      /></Suspense>
     )}
 
     {customerScreen === 'history' && (
-      <OrderHistoryScreen
+      <Suspense fallback={<div className="lookup-loading"><p>Loading orders...</p></div>}><OrderHistoryScreen
         storeName={selectedStore?.name ?? 'Your supermarket'}
         onBackHome={() => navigateCustomerScreen('home')}
         onOpenScanner={() => {
@@ -1432,7 +1432,7 @@ return () => {
           setActiveOrder(order)
           navigateCustomerScreen('confirmation')
         }}
-      />
+      /></Suspense>
     )}
 
         <footer className="app-footer">
