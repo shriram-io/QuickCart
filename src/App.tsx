@@ -98,6 +98,12 @@ function App() {
   const [authLoading, setAuthLoading] = useState(false)
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [authNotice, setAuthNotice] = useState('')
+  const [newStoreName, setNewStoreName] = useState('')
+  const [newStoreSlug, setNewStoreSlug] = useState('')
+  const [newStoreCity, setNewStoreCity] = useState('')
+  const [newStoreState, setNewStoreState] = useState('')
+  const [creatingStore, setCreatingStore] = useState(false)
+  const [skipStoreSetup, setSkipStoreSetup] = useState(false)
   const [shoppingLoading, setShoppingLoading] = useState(false)
 
   const [storesLoaded, setStoresLoaded] = useState(false)
@@ -494,6 +500,48 @@ function App() {
     setStoreCodeInput('')
     setShowStoreCodeEntry(false)
     setDeepLinkNotice(`Selected store: ${matched.name}.`)
+  }
+
+  const handleCreateStore = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const cleanName = newStoreName.trim()
+    const cleanSlug = newStoreSlug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+
+    if (!cleanName || cleanSlug.length < 3) {
+      setError('Enter a store name and a store code with at least 3 letters or numbers.')
+      return
+    }
+
+    setCreatingStore(true)
+    setError('')
+    try {
+      const { error: rpcError } = await supabase.rpc('create_store_with_owner', {
+        p_name: cleanName,
+        p_slug: cleanSlug,
+        p_city: newStoreCity.trim() || null,
+        p_state: newStoreState.trim() || null,
+      })
+      if (rpcError) throw new Error(rpcError.message)
+
+      setNewStoreName('')
+      setNewStoreSlug('')
+      setNewStoreCity('')
+      setNewStoreState('')
+      await fetchActiveStores()
+      window.location.reload()
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : 'Could not create your store.',
+      )
+    } finally {
+      setCreatingStore(false)
+    }
   }
 
   const handleStartShopping = async () => {
@@ -1281,6 +1329,77 @@ return () => {
     )
         })()}
       </Suspense>
+    )
+  }
+
+  // Self-serve onboarding for newly signed-up store owners with no store yet.
+  if (
+    authUserId &&
+    !membership &&
+    appMode === 'customer' &&
+    !shoppingSessionId &&
+    !skipStoreSetup &&
+    !activeOrderId &&
+    userEmail.trim() !== ''
+  ) {
+    return (
+      <main className="app-shell">
+        <section className="featured-store" style={{ maxWidth: '480px', margin: '2rem auto' }}>
+          <h2>Create Your Store</h2>
+          <p className="store-code-notice" style={{ marginBottom: '1rem' }}>
+            Welcome! Set up your supermarket to open your own isolated Owner Workspace.
+          </p>
+          <form onSubmit={handleCreateStore} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <input
+              type="text"
+              placeholder="Store name (e.g., Laxmi Supermart)"
+              value={newStoreName}
+              onChange={e => {
+                setNewStoreName(e.target.value)
+                if (!newStoreSlug) {
+                  setNewStoreSlug(
+                    e.target.value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-+|-+$/g, ''),
+                  )
+                }
+              }}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Store code / URL slug (e.g., laxmi-supermart)"
+              value={newStoreSlug}
+              onChange={e => setNewStoreSlug(e.target.value)}
+              required
+            />
+            <input
+              type="text"
+              placeholder="City (optional)"
+              value={newStoreCity}
+              onChange={e => setNewStoreCity(e.target.value)}
+            />
+            <input
+              type="text"
+              placeholder="State (optional)"
+              value={newStoreState}
+              onChange={e => setNewStoreState(e.target.value)}
+            />
+            {error && <p className="app-error">{error}</p>}
+            <button type="submit" className="primary-button" disabled={creatingStore}>
+              {creatingStore ? 'Creating store...' : 'Create Store & Open Workspace'}
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setSkipStoreSetup(true)}
+            >
+              Skip — Continue as Shopper
+            </button>
+          </form>
+        </section>
+      </main>
     )
   }
 
