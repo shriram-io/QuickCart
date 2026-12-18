@@ -5,6 +5,10 @@ export type StoreInfo = {
   slug: string
   city: string | null
   state: string | null
+  address?: string | null
+  phone?: string | null
+  gst_number?: string | null
+  fssai_number?: string | null
 }
 
 export type StoreDetails = {

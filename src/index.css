@@ -30,3 +30,23 @@ button:focus-visible {
   outline: 3px solid #86efac;
   outline-offset: 3px;
 }
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #quickcart-receipt, #quickcart-receipt * {
+    visibility: visible;
+  }
+  #quickcart-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 16px;
+    background: #ffffff;
+    color: #000000;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

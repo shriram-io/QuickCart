@@ -102,6 +102,10 @@ function App() {
   const [newStoreSlug, setNewStoreSlug] = useState('')
   const [newStoreCity, setNewStoreCity] = useState('')
   const [newStoreState, setNewStoreState] = useState('')
+  const [newStoreAddress, setNewStoreAddress] = useState('')
+  const [newStorePhone, setNewStorePhone] = useState('')
+  const [newStoreGst, setNewStoreGst] = useState('')
+  const [newStoreFssai, setNewStoreFssai] = useState('')
   const [creatingStore, setCreatingStore] = useState(false)
   const [skipStoreSetup, setSkipStoreSetup] = useState(false)
   const [shoppingLoading, setShoppingLoading] = useState(false)
@@ -199,7 +203,7 @@ function App() {
     try {
       const { data, error } = await supabase
         .from('stores')
-        .select('id, name, slug, city, state')
+        .select('id, name, slug, city, state, address, phone, gst_number, fssai_number')
         .eq('is_active', true)
         .order('name')
 
@@ -524,6 +528,10 @@ function App() {
         p_slug: cleanSlug,
         p_city: newStoreCity.trim() || null,
         p_state: newStoreState.trim() || null,
+        p_address: newStoreAddress.trim() || null,
+        p_phone: newStorePhone.trim() || null,
+        p_gst_number: newStoreGst.trim() || null,
+        p_fssai_number: newStoreFssai.trim() || null,
       })
       if (rpcError) throw new Error(rpcError.message)
 
@@ -531,6 +539,10 @@ function App() {
       setNewStoreSlug('')
       setNewStoreCity('')
       setNewStoreState('')
+      setNewStoreAddress('')
+      setNewStorePhone('')
+      setNewStoreGst('')
+      setNewStoreFssai('')
       await fetchActiveStores()
       window.location.reload()
     } catch (createError) {
@@ -1384,6 +1396,30 @@ return () => {
               value={newStoreState}
               onChange={e => setNewStoreState(e.target.value)}
             />
+            <input
+              type="text"
+              placeholder="Store Address (optional — printed on receipt)"
+              value={newStoreAddress}
+              onChange={e => setNewStoreAddress(e.target.value)}
+            />
+            <input
+              type="tel"
+              placeholder="Phone Number (optional — printed on receipt)"
+              value={newStorePhone}
+              onChange={e => setNewStorePhone(e.target.value)}
+            />
+            <input
+              type="text"
+              placeholder="GST Number (optional — e.g. 27AABCU9603R1ZM)"
+              value={newStoreGst}
+              onChange={e => setNewStoreGst(e.target.value.toUpperCase())}
+            />
+            <input
+              type="text"
+              placeholder="FSSAI Number (optional — 14 digits)"
+              value={newStoreFssai}
+              onChange={e => setNewStoreFssai(e.target.value)}
+            />
             {error && <p className="app-error">{error}</p>}
             <button type="submit" className="primary-button" disabled={creatingStore}>
               {creatingStore ? 'Creating store...' : 'Create Store & Open Workspace'}
@@ -1436,6 +1472,12 @@ return () => {
 
         <Suspense fallback={<div className="lookup-loading"><p>Loading receipt...</p></div>}><OrderConfirmationScreen
           storeName={selectedStore?.name ?? 'Your supermarket'}
+          storeAddress={selectedStore?.address}
+          storeCity={selectedStore?.city}
+          storeState={selectedStore?.state}
+          storePhone={selectedStore?.phone}
+          storeGst={selectedStore?.gst_number}
+          storeFssai={selectedStore?.fssai_number}
           order={activeOrder}
           orderIdFallback={activeOrderId}
           orderLoading={orderLoading}

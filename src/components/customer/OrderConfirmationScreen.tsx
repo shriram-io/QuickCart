@@ -5,6 +5,7 @@ CheckCircle2,
 Clock,
 CreditCard,
 ExternalLink,
+Printer,
 QrCode,
 RefreshCw,
 ShoppingBag,
@@ -81,6 +82,12 @@ return `upi://pay?${query.toString()}`
 }
 
 type OrderConfirmationScreenProps = {
+  storeAddress?: string | null
+  storeCity?: string | null
+  storeState?: string | null
+  storePhone?: string | null
+  storeGst?: string | null
+  storeFssai?: string | null
 storeName: string
 order: OrderSummary | null
 orderIdFallback: string
@@ -92,6 +99,12 @@ onDone: () => void
 }
 
 export function OrderConfirmationScreen({
+  storeAddress,
+  storeCity,
+  storeState,
+  storePhone,
+  storeGst,
+  storeFssai,
 storeName,
 order,
 orderIdFallback,
@@ -269,7 +282,7 @@ try {
 
 return (
 <section className="shopping-workspace">
-  <section className="cart-section">
+  <section className="cart-section" id="quickcart-receipt">
     <div className="confirmation-header">
       <div
         className={`confirmation-status-icon ${
@@ -428,6 +441,32 @@ return (
         <span>Store</span>
         <strong>{storeName}</strong>
       </div>
+      {(storeAddress || storeCity || storeState) && (
+        <div className="order-meta-row">
+          <span>Address</span>
+          <small style={{ textAlign: 'right' }}>
+            {[storeAddress, storeCity, storeState].filter(Boolean).join(', ')}
+          </small>
+        </div>
+      )}
+      {storePhone && (
+        <div className="order-meta-row">
+          <span>Phone</span>
+          <strong>{storePhone}</strong>
+        </div>
+      )}
+      {storeGst && (
+        <div className="order-meta-row">
+          <span>GST No.</span>
+          <small className="mono-id">{storeGst}</small>
+        </div>
+      )}
+      {storeFssai && (
+        <div className="order-meta-row">
+          <span>FSSAI No.</span>
+          <small className="mono-id">{storeFssai}</small>
+        </div>
+      )}
 
       <div className="order-meta-row">
         <span>Payment method</span>
@@ -497,12 +536,16 @@ return (
             </span>
           </div>
           {Number(order.tax_amount) > 0 && (
-            <div className="order-meta-row">
-              <span>Tax</span>
-              <span>
-                {formatPrice(Number(order.tax_amount), order.currency_code)}
-              </span>
-            </div>
+            <>
+              <div className="order-meta-row">
+                <span>CGST</span>
+                <span>{formatPrice(Number(order.tax_amount) / 2, order.currency_code)}</span>
+              </div>
+              <div className="order-meta-row">
+                <span>SGST</span>
+                <span>{formatPrice(Number(order.tax_amount) / 2, order.currency_code)}</span>
+              </div>
+            </>
           )}
           {Number(order.discount_amount) > 0 && (
             <div className="order-meta-row">
@@ -543,7 +586,17 @@ return (
 
     {cancelError && <p className="app-error">{cancelError}</p>}
 
-    <div className="confirmation-actions">
+    <div className="confirmation-actions no-print">
+      {order && (
+        <button
+          className="secondary-button"
+          type="button"
+          onClick={() => window.print()}
+        >
+          <Printer size={16} />
+          Download Receipt (PDF)
+        </button>
+      )}
       {canPayOnline && (
         <button
           className="primary-button"
