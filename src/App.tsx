@@ -842,6 +842,40 @@ function App() {
   }
 
   // Called after checkout_cart returns the new order UUID.
+// Automatically refresh the active order on the confirmation screen via
+// Supabase Realtime + a 3-second polling fallback until finalized.
+useEffect(() => {
+if (!activeOrderId || customerScreen !== 'confirmation') return
+
+const terminalStatuses = ['confirmed', 'paid', 'completed', 'cancelled', 'expired', 'failed']
+const currentStatus = activeOrder?.status?.toLowerCase() ?? ''
+if (terminalStatuses.includes(currentStatus)) return
+
+const channel = supabase
+  .channel(`order-status-${activeOrderId}`)
+  .on(
+    'postgres_changes',
+    {
+      event: 'UPDATE',
+      schema: 'public',
+      table: 'orders',
+      filter: `id=eq.${activeOrderId}`,
+    },
+    () => {
+      void loadOrder(activeOrderId)
+    },
+  )
+  .subscribe()
+
+const pollInterval = window.setInterval(() => {
+  void loadOrder(activeOrderId)
+}, 3000)
+
+return () => {
+  window.clearInterval(pollInterval)
+  void supabase.removeChannel(channel)
+}
+}, [activeOrderId, customerScreen, activeOrder?.status, loadOrder])
   const handleOrderCreated = async (orderId: string) => {
     setActiveOrderId(orderId)
     setActiveOrder(null)
