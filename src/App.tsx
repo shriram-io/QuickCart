@@ -1248,8 +1248,7 @@ return () => {
           </div>
           {!selectedStore ? (
             <p className="app-error">
-              Your membership exists, but its store is not available in the
-              active store list. Contact the platform administrator.
+              Your store is created and waiting for activation. Please complete your subscription payment and contact QuickCart support to go live.
             </p>
           ) : (
             <div className="workspace-mode-switch">
