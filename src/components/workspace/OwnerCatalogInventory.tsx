@@ -20,6 +20,7 @@ import {
   getSampleCatalogCsv,
   parseAndValidateCatalogCsv,
 } from '../../lib/csvCatalog'
+import BarcodeScanner from '../../BarcodeScanner'
 import { supabase } from '../../lib/supabase'
 import {
   formatPrice,
@@ -96,6 +97,7 @@ export function OwnerCatalogInventory({
   const [newUnitLabel, setNewUnitLabel] = useState('')
   const [newSku, setNewSku] = useState('')
   const [newBarcode, setNewBarcode] = useState('')
+  const [showAddScanner, setShowAddScanner] = useState(false)
   const [newPrice, setNewPrice] = useState('')
   const [addSaving, setAddSaving] = useState(false)
   const [addError, setAddError] = useState('')
@@ -1219,7 +1221,9 @@ export function OwnerCatalogInventory({
             <label className="manual-code-label" htmlFor="new-prod-barcode">
               Barcode (EAN / UPC)
             </label>
-            <input
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div style={{ flex: 1 }}>
+                <input
               id="new-prod-barcode"
               type="text"
               value={newBarcode}
@@ -1227,6 +1231,27 @@ export function OwnerCatalogInventory({
               onChange={event => setNewBarcode(event.target.value)}
               placeholder="8901234567890"
             />
+              </div>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={addSaving}
+                onClick={() => setShowAddScanner(true)}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                <Barcode size={16} />
+                Scan
+              </button>
+            </div>
+            {showAddScanner && (
+              <BarcodeScanner
+                onScan={(code) => {
+                  setNewBarcode(code)
+                  setShowAddScanner(false)
+                }}
+                onClose={() => setShowAddScanner(false)}
+              />
+            )}
           </div>
 
           <div className="policy-field">
