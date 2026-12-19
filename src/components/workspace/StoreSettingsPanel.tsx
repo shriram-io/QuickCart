@@ -7,7 +7,7 @@ type StoreSettingsPanelProps = {
   storeId: string
   initialStore: {
     name: string
-    address_line?: string | null
+    address?: string | null
     city?: string | null
     state?: string | null
     phone?: string | null
@@ -26,7 +26,7 @@ export function StoreSettingsPanel({
   onStoreUpdated,
 }: StoreSettingsPanelProps) {
   const [name, setName] = useState(initialStore.name)
-  const [address, setAddress] = useState(initialStore.address_line ?? '')
+  const [address, setAddress] = useState(initialStore.address ?? '')
   const [city, setCity] = useState(initialStore.city ?? '')
   const [stateVal, setStateVal] = useState(initialStore.state ?? '')
   const [phone, setPhone] = useState(initialStore.phone ?? '')
@@ -56,7 +56,7 @@ export function StoreSettingsPanel({
       .from('stores')
       .update({
         name: name.trim(),
-        address_line: address.trim() || null,
+        address: address.trim() || null,
         city: city.trim() || null,
         state: stateVal.trim() || null,
         phone: phone.trim() || null,

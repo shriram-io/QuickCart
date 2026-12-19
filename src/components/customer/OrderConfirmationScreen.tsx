@@ -507,7 +507,7 @@ return (
     {order && (
       <>
         <div className="order-items-block">
-          <h3>Items ({order.order_items.length})</h3>
+          <h3>Items ({order.order_items.length} ? {order.order_items.reduce((sum, i) => sum + Number(i.quantity || 0), 0)} qty)</h3>
           {order.order_items.map(item => (
             <div className="checkout-summary-row" key={item.id}>
               <div className="checkout-summary-item-name">
