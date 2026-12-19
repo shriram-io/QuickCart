@@ -375,3 +375,15 @@ button:focus-visible {
   padding: 28px 36px !important;
   max-width: none !important;
 }
+
+/* Hide mobile close X button on desktop, only show inside mobile drawer */
+@media (min-width: 861px) {
+  .qc-mobile-close {
+    display: none !important;
+  }
+}
+@media (max-width: 860px) {
+  .qc-mobile-close {
+    display: flex !important;
+  }
+}
