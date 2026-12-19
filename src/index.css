@@ -354,3 +354,24 @@ button:focus-visible {
   .qc-main-canvas { padding: 16px; }
   .qc-form-grid { grid-template-columns: 1fr; }
 }
+/* Force QuickCart SaaS Sidebar Shell to full viewport */
+.qc-shell {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  display: flex !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  background: #f8fafc !important;
+  overflow: hidden !important;
+}
+.qc-main-canvas {
+  flex: 1 !important;
+  min-width: 0 !important;
+  height: 100vh !important;
+  overflow-y: auto !important;
+  padding: 28px 36px !important;
+  max-width: none !important;
+}
