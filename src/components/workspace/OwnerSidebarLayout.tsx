@@ -7,6 +7,7 @@ import {
   Menu,
   ReceiptText,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   Store,
   UserCog,
@@ -158,11 +159,21 @@ export function OwnerSidebarLayout({
             {isManagerOrOwner && (
               <button
                 type="button"
-                className={`qc-nav-item ${activeTab === 'settings' || activeTab === 'admin' ? 'active' : ''}`}
+                className={`qc-nav-item ${activeTab === 'settings' ? 'active' : ''}`}
                 onClick={() => handleNav('settings')}
               >
                 <Settings size={16} />
                 <span>Store Settings</span>
+              </button>
+            )}
+            {isManagerOrOwner && (
+              <button
+                type="button"
+                className={`qc-nav-item ${activeTab === 'admin' ? 'active' : ''}`}
+                onClick={() => handleNav('admin')}
+              >
+                <ShieldCheck size={16} />
+                <span>Admin &amp; Staff</span>
               </button>
             )}
             <button
