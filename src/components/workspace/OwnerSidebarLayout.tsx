@@ -5,6 +5,8 @@ import {
   History,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   ReceiptText,
   Settings,
   ShieldCheck,
@@ -47,6 +49,7 @@ export function OwnerSidebarLayout({
   children,
 }: OwnerSidebarLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
 
   const handleNav = (tab: WorkspaceTab) => {
     onSelectTab(tab)
@@ -85,7 +88,7 @@ export function OwnerSidebarLayout({
         />
       )}
 
-      <aside className={`qc-sidebar ${mobileOpen ? 'open' : ''}`}>
+      <aside className={`qc-sidebar ${mobileOpen ? 'open' : ''} ${collapsed ? 'collapsed' : ''}`}>
         <div className="qc-sidebar-header">
           <div className="qc-brand-mark">
             <Store size={18} />
@@ -99,6 +102,15 @@ export function OwnerSidebarLayout({
               {role.toUpperCase()}
             </span>
           </div>
+          <button
+            type="button"
+            className="qc-icon-btn qc-desktop-collapse-btn"
+            onClick={() => setCollapsed(c => !c)}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>
           <button
             type="button"
             className="qc-icon-btn qc-mobile-close"

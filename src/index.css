@@ -387,3 +387,43 @@ button:focus-visible {
     display: flex !important;
   }
 }
+
+/* Desktop collapsible sidebar */
+.qc-desktop-collapse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+}
+
+@media (max-width: 860px) {
+  .qc-desktop-collapse-btn {
+    display: none !important;
+  }
+}
+
+@media (min-width: 861px) {
+  .qc-sidebar {
+    transition: width 0.18s ease;
+  }
+  .qc-sidebar.collapsed {
+    width: 68px !important;
+  }
+  .qc-sidebar.collapsed .qc-brand-meta,
+  .qc-sidebar.collapsed .qc-nav-label,
+  .qc-sidebar.collapsed .qc-nav-item span {
+    display: none !important;
+  }
+  .qc-sidebar.collapsed .qc-sidebar-header {
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 10px;
+  }
+  .qc-sidebar.collapsed .qc-desktop-collapse-btn {
+    margin-left: 0;
+  }
+  .qc-sidebar.collapsed .qc-nav-item {
+    justify-content: center;
+    padding: 10px;
+  }
+}
