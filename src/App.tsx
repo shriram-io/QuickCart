@@ -1,3 +1,6 @@
+import { OwnerSidebarLayout, type WorkspaceTab } from './components/workspace/OwnerSidebarLayout'
+import { StoreSettingsPanel } from './components/workspace/StoreSettingsPanel'
+import { OwnerAnalyticsPanel } from './components/workspace/OwnerAnalyticsPanel'
 import { lazy, Suspense } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -14,11 +17,7 @@ import {
   ShieldCheck,
   Search,
   LogOut,
-  LockKeyhole,
-  Boxes,
-  ReceiptText,
-  Settings2,
-  Download,
+  LockKeyhole,  Download,
 } from 'lucide-react'
 
 import { CartScreen } from './components/customer/CartScreen'
@@ -56,7 +55,6 @@ type StoreMembership = {
 }
 
 type AppMode = 'workspace' | 'customer'
-type WorkspaceTab = 'orders' | 'catalog' | 'admin'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -1277,60 +1275,54 @@ return () => {
         </section>
 
         {selectedStore && isManagerOrOwner && (
-          <div className="workspace-module-bar-three" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'orders'}
-              className={`staff-tab ${workspaceTab === 'orders' ? 'active' : ''}`}
-              onClick={() => setWorkspaceTab('orders')}
-            >
-              <ReceiptText size={15} />
-              Orders
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'catalog'}
-              className={`staff-tab ${workspaceTab === 'catalog' ? 'active' : ''}`}
-              onClick={() => setWorkspaceTab('catalog')}
-            >
-              <Boxes size={15} />
-              Stock
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={workspaceTab === 'admin'}
-              className={`staff-tab ${workspaceTab === 'admin' ? 'active' : ''}`}
-              onClick={() => setWorkspaceTab('admin')}
-            >
-              <Settings2 size={15} />
-              Store &amp; Team
-            </button>
-          </div>
-        )}
-
-        {selectedStore &&
-          (workspaceTab === 'catalog' && isManagerOrOwner ? (
-            <OwnerCatalogInventory
-              storeId={selectedStore.id}
-              storeName={selectedStore.name}
-            />
-          ) : workspaceTab === 'admin' && isManagerOrOwner && authUserId ? (
-            <OwnerStoreAdmin
-              storeId={selectedStore.id}
-              currentUserId={authUserId}
-              currentRole={membership.role}
-              onStoreUpdated={fetchActiveStores}
-            />
-          ) : (
-            <StaffOrdersWorkspace
-              storeId={selectedStore.id}
-              storeName={selectedStore.name}
-              role={membership.role}
-            />
-          ))}
+          <OwnerSidebarLayout
+            storeName={selectedStore.name}
+            role={membership.role}
+            isActive={true}
+            activeTab={workspaceTab}
+            isManagerOrOwner={isManagerOrOwner}
+            onSelectTab={setWorkspaceTab}
+            onSwitchToCustomer={() => setAppMode('customer')}
+            onSignOut={() => void supabase.auth.signOut()}
+          >
+            {workspaceTab === 'catalog' && isManagerOrOwner ? (
+              <OwnerCatalogInventory
+                storeId={selectedStore.id}
+                storeName={selectedStore.name}
+              />
+            ) : workspaceTab === 'analytics' && isManagerOrOwner ? (
+              <OwnerAnalyticsPanel mode="analytics" storeId={selectedStore.id} />
+            ) : workspaceTab === 'history' && isManagerOrOwner ? (
+              <OwnerAnalyticsPanel mode="history" storeId={selectedStore.id} />
+            ) : workspaceTab === 'settings' && isManagerOrOwner ? (
+              <StoreSettingsPanel
+                mode="store"
+                storeId={selectedStore.id}
+                initialStore={selectedStore}
+                userEmail={userEmail}
+              />
+            ) : workspaceTab === 'account' ? (
+              <StoreSettingsPanel
+                mode="account"
+                storeId={selectedStore.id}
+                initialStore={selectedStore}
+                userEmail={userEmail}
+              />
+            ) : workspaceTab === 'admin' && isManagerOrOwner && authUserId ? (
+              <OwnerStoreAdmin
+                storeId={selectedStore.id}
+                currentUserId={authUserId}
+                currentRole={membership.role}
+                onStoreUpdated={async () => {}}
+              />
+            ) : (
+              <StaffOrdersWorkspace
+                storeId={selectedStore.id}
+                storeName={selectedStore.name}
+                role={membership.role}
+              />
+            )}
+          </OwnerSidebarLayout>)}
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
