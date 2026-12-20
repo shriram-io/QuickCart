@@ -1300,6 +1300,7 @@ return () => {
                 storeId={selectedStore.id}
                 initialStore={selectedStore}
                 userEmail={userEmail}
+                onStoreUpdated={() => void fetchActiveStores()}
               />
             ) : workspaceTab === 'account' ? (
               <StoreSettingsPanel
@@ -1313,7 +1314,7 @@ return () => {
                 storeId={selectedStore.id}
                 currentUserId={authUserId}
                 currentRole={membership.role}
-                onStoreUpdated={async () => {}}
+                onStoreUpdated={fetchActiveStores}
               />
             ) : (
               <StaffOrdersWorkspace
