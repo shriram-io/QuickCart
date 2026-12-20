@@ -283,6 +283,132 @@ try {
 return (
 <section className="shopping-workspace">
   <section className="cart-section" id="quickcart-receipt">
+
+    <div className="qc-print-invoice" aria-hidden="true">
+      <div className="qci-header">
+        <div className="qci-brand">
+          <div className="qci-cart-icon">
+            <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#166534" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+            </svg>
+          </div>
+          <div>
+            <div className="qci-logo-text">Quick<span>Cart</span></div>
+            <div className="qci-tagline">Scan &bull; Shop &bull; Self-Checkout</div>
+          </div>
+        </div>
+        <div className="qci-right-motto">
+          Smarter Shopping.<br />A Better Tomorrow.
+        </div>
+      </div>
+
+      <div className="qci-store-row">
+        <div className="qci-store-left">
+          <div className="qci-store-name">{storeName}</div>
+          <div className="qci-store-addr">
+            {[storeAddress, storeCity, storeState].filter(Boolean).join(', ') || 'Address not provided'}
+          </div>
+          {storePhone && <div className="qci-store-phone">Phone: {storePhone}</div>}
+        </div>
+        <div className="qci-store-right">
+          {storeGst?.trim() && <div><strong>GSTIN:</strong> {storeGst.trim()}</div>}
+          {storeFssai?.trim() && <div><strong>FSSAI No:</strong> {storeFssai.trim()}</div>}
+        </div>
+      </div>
+
+      <div className="qci-meta-strip">
+        <div>
+          <small>Bill No.</small>
+          <strong>{order?.order_number || orderIdFallback || '?'}</strong>
+        </div>
+        <div>
+          <small>Date &amp; Time</small>
+          <strong>
+            {order?.created_at
+              ? new Date(order.created_at).toLocaleString('en-IN', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : new Date().toLocaleString('en-IN')}
+          </strong>
+        </div>
+        <div>
+          <small>Store</small>
+          <strong>{storeName}</strong>
+        </div>
+      </div>
+
+      <table className="qci-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product Name</th>
+            <th className="num">Qty</th>
+            <th className="num">Unit Price</th>
+            <th className="num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(order?.order_items ?? []).map((item, idx) => (
+            <tr key={item.id}>
+              <td>{idx + 1}</td>
+              <td>{item.product_name}</td>
+              <td className="num">{item.quantity}</td>
+              <td className="num">{formatPrice(Number(item.unit_price), item.currency_code)}</td>
+              <td className="num">
+                {formatPrice(Number(item.line_total ?? Number(item.unit_price) * Number(item.quantity)), item.currency_code)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="qci-bottom-split">
+        <div className="qci-pay-box">
+          <div className={`qci-pay-badge ${isPaid ? 'paid' : 'pending'}`}>
+            {isPaid ? '?' : '?'}
+          </div>
+          <div>
+            <div className="qci-pay-title">
+              {isPaid ? 'Payment Successful' : isCancelled ? 'Order Cancelled' : 'Pending Payment'}
+            </div>
+            <div className="qci-pay-sub">
+              {isOnlineOrder ? 'Online (UPI / Razorpay)' : upiIntentUri ? 'Store UPI / Cashier' : 'Cashier Counter'}
+            </div>
+          </div>
+        </div>
+
+        <div className="qci-totals">
+          <div className="qci-total-line">
+            <span>Subtotal :</span>
+            <strong>{formatPrice(Number(order?.subtotal ?? order?.total_amount ?? 0), order?.currency_code ?? 'INR')}</strong>
+          </div>
+          {Number(order?.tax_amount ?? 0) > 0 && (
+            <div className="qci-total-line">
+              <span>Tax / GST :</span>
+              <strong>{formatPrice(Number(order?.tax_amount ?? 0), order?.currency_code ?? 'INR')}</strong>
+            </div>
+          )}
+          <div className="qci-grand-total">
+            <span>Total :</span>
+            <strong>{formatPrice(Number(order?.total_amount ?? 0), order?.currency_code ?? 'INR')}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="qci-footer">
+        <div className="qci-thanks">Thank you for shopping with QuickCart!</div>
+        <div className="qci-subthanks">Come again soon!</div>
+        <div className="qci-barcode-strip" />
+        <div className="qci-barcode-label">{order?.order_number || orderIdFallback || 'QUICKCART'}</div>
+        <div className="qci-wave" />
+      </div>
+    </div>
+
     <div className="confirmation-header">
       <div
         className={`confirmation-status-icon ${
