@@ -85,6 +85,7 @@ function App() {
   const [password, setPassword] = useState('')
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [authUserId, setAuthUserId] = useState<string | null>(null)
+  const [isGuestUser, setIsGuestUser] = useState(false)
   const [membership, setMembership] = useState<StoreMembership | null>(null)
   const [membershipLoading, setMembershipLoading] = useState(false)
   const [membershipError, setMembershipError] = useState('')
@@ -171,6 +172,7 @@ function App() {
       if (error) setError(error.message)
 
       setAuthUserId(data.session?.user.id ?? null)
+        setIsGuestUser(Boolean(data.session?.user?.is_anonymous))
       setIsAuthenticated(Boolean(data.session))
       setLoading(false)
     }
@@ -181,6 +183,7 @@ function App() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setAuthUserId(session?.user.id ?? null)
+      setIsGuestUser(Boolean(session?.user?.is_anonymous))
       setIsAuthenticated(Boolean(session))
       if (!session) {
         setMembership(null)
@@ -336,7 +339,8 @@ function App() {
   useEffect(() => {
     if (!isAuthenticated) {
       setSessionRestoreChecked(false)
-      setShoppingSessionId('')
+      setIsGuestUser(false)
+    setShoppingSessionId('')
       setCustomerScreen('home')
       setCartItems([])
       setActiveOrderId('')
@@ -464,7 +468,6 @@ function App() {
   const [upgradePassword, setUpgradePassword] = useState('')
   const [upgradeLoading, setUpgradeLoading] = useState(false)
   const [upgradeMsg, setUpgradeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
-  const isGuestUser = Boolean(session?.user?.is_anonymous)
 
   const handleUpgradeGuest = async (e: React.FormEvent) => {
     e.preventDefault()
