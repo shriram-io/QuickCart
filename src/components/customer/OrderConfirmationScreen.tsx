@@ -326,7 +326,17 @@ return (
           <small>Date &amp; Time</small>
           <strong>
             {(() => {
-              const dt = (order as { created_at?: string } | null)?.created_at;
+              const o = order as {
+                paid_at?: string | null;
+                created_at?: string | null;
+                cancelled_at?: string | null;
+                verification_events?: { created_at?: string }[];
+              } | null;
+              const dt =
+                o?.paid_at ||
+                o?.created_at ||
+                o?.verification_events?.[0]?.created_at ||
+                o?.cancelled_at;
               return dt
                 ? new Date(dt).toLocaleString('en-IN', {
                     day: '2-digit',
