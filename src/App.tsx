@@ -458,6 +458,41 @@ function App() {
     void handleGuestLogin()
   }, [pendingDeepLinkCode, isAuthenticated, authLoading])
 
+  
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+  const [upgradeEmail, setUpgradeEmail] = useState('')
+  const [upgradePassword, setUpgradePassword] = useState('')
+  const [upgradeLoading, setUpgradeLoading] = useState(false)
+  const [upgradeMsg, setUpgradeMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const isGuestUser = Boolean(session?.user?.is_anonymous)
+
+  const handleUpgradeGuest = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!upgradeEmail.trim() || upgradePassword.length < 6) {
+      setUpgradeMsg({ type: 'err', text: 'Enter a valid email and a password of at least 6 characters.' })
+      return
+    }
+    setUpgradeLoading(true)
+    setUpgradeMsg(null)
+    try {
+      const { error } = await supabase.auth.updateUser({
+        email: upgradeEmail.trim(),
+        password: upgradePassword,
+      })
+      if (error) {
+        setUpgradeMsg({ type: 'err', text: error.message })
+      } else {
+        setUpgradeMsg({
+          type: 'ok',
+          text: 'Account saved! Check your email to confirm. Your cart and orders stay linked.',
+        })
+        setUpgradePassword('')
+      }
+    } finally {
+      setUpgradeLoading(false)
+    }
+  }
+
   const handleLogout = async () => {
     setError('')
 
@@ -1872,7 +1907,158 @@ return () => {
         <ShieldCheck size={14} />
         <span>QuickCart · Store policies vary by location</span>
       </footer>
-    </main>
+    
+      {isGuestUser && (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setUpgradeMsg(null)
+              setShowUpgradeModal(true)
+            }}
+            style={{
+              position: 'fixed',
+              bottom: '16px',
+              right: '16px',
+              zIndex: 40,
+              background: '#14532d',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '999px',
+              padding: '10px 16px',
+              fontSize: '13px',
+              fontWeight: 600,
+              boxShadow: '0 4px 14px rgba(20, 83, 45, 0.28)',
+              cursor: 'pointer',
+            }}
+          >
+            Save Guest Account
+          </button>
+
+          {showUpgradeModal && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Save Guest Account"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 60,
+                background: 'rgba(15, 23, 42, 0.5)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '16px',
+              }}
+            >
+              <form
+                onSubmit={handleUpgradeGuest}
+                style={{
+                  background: '#ffffff',
+                  borderRadius: '14px',
+                  padding: '24px',
+                  width: '100%',
+                  maxWidth: '380px',
+                  boxShadow: '0 20px 40px rgba(15, 23, 42, 0.2)',
+                }}
+              >
+                <h2 style={{ margin: '0 0 6px', fontSize: '18px', color: '#0f172a' }}>
+                  Save your account
+                </h2>
+                <p style={{ margin: '0 0 16px', fontSize: '13px', color: '#475569' }}>
+                  Add an email and password to keep your cart and receipts across devices.
+                </p>
+
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={upgradeEmail}
+                  onChange={(e) => setUpgradeEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    marginBottom: '12px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                  Password (min 6 chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={upgradePassword}
+                  onChange={(e) => setUpgradePassword(e.target.value)}
+                  placeholder="Create a password"
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    marginBottom: '14px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+
+                {upgradeMsg && (
+                  <p
+                    style={{
+                      margin: '0 0 12px',
+                      fontSize: '12px',
+                      color: upgradeMsg.type === 'ok' ? '#15803d' : '#b91c1c',
+                      fontWeight: 500,
+                    }}
+                  >
+                    {upgradeMsg.text}
+                  </p>
+                )}
+
+                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowUpgradeModal(false)}
+                    style={{
+                      padding: '9px 14px',
+                      borderRadius: '8px',
+                      border: '1px solid #cbd5e1',
+                      background: '#ffffff',
+                      color: '#334155',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={upgradeLoading}
+                    style={{
+                      padding: '9px 16px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: '#14532d',
+                      color: '#ffffff',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {upgradeLoading ? 'Saving...' : 'Save Account'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+        </>
+      )}
+
+      </main>
   )
 }
 
