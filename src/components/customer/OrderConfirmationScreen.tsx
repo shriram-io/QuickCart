@@ -327,13 +327,15 @@ return (
           <strong>
             {(() => {
               const dt = (order as { created_at?: string } | null)?.created_at;
-              return new Date(dt || Date.now()).toLocaleString('en-IN', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              });
+              return dt
+                ? new Date(dt).toLocaleString('en-IN', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '?';
             })()}
           </strong>
         </div>
