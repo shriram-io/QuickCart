@@ -455,18 +455,14 @@ return (
           <strong>{storePhone}</strong>
         </div>
       )}
-      {storeGst && (
-        <div className="order-meta-row">
-          <span>GST No.</span>
-          <small className="mono-id">{storeGst}</small>
-        </div>
-      )}
-      {storeFssai && (
-        <div className="order-meta-row">
-          <span>FSSAI No.</span>
-          <small className="mono-id">{storeFssai}</small>
-        </div>
-      )}
+      <div className="order-meta-row">
+        <span>GST No.</span>
+        <small className="mono-id">{storeGst?.trim() || 'Not set'}</small>
+      </div>
+      <div className="order-meta-row">
+        <span>FSSAI No.</span>
+        <small className="mono-id">{storeFssai?.trim() || 'Not set'}</small>
+      </div>
 
       <div className="order-meta-row">
         <span>Payment method</span>
