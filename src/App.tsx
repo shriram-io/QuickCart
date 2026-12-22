@@ -760,8 +760,27 @@ function App() {
     setError('')
   }, [])
 
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (!window.history.state?.qcScreen) {
+      window.history.replaceState({ qcScreen: customerScreen }, '')
+    }
+    const handlePopState = (event: PopStateEvent) => {
+      const targetScreen = event.state?.qcScreen as CustomerScreen | undefined
+      if (targetScreen) {
+        setCustomerScreen(targetScreen)
+      }
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [customerScreen])
+
   const navigateCustomerScreen = useCallback((nextScreen: CustomerScreen) => {
     setError('')
+    if (typeof window !== 'undefined' && window.history.state?.qcScreen !== nextScreen) {
+      window.history.pushState({ qcScreen: nextScreen }, '')
+    }
     if (nextScreen !== 'scanner') {
       setLastAddedProductName('')
     }

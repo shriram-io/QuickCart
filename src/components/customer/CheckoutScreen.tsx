@@ -205,23 +205,8 @@ export function CheckoutScreen({
 
   const deliveryEnabled = Boolean(paymentSettings?.delivery_enabled)
   const deliveryMinAmount = Number(paymentSettings?.delivery_min_order_amount ?? 0)
-  const estimatedSubtotal = cartItems.reduce((sum, item) => {
-    const rec = item as unknown as Record<string, unknown>;
-    const sp = (rec.store_product ?? rec.store_products) as Record<string, unknown> | undefined;
-    const lineTotal = Number(rec.line_total ?? rec.total_price ?? 0);
-    if (lineTotal > 0) return sum + lineTotal;
-    const unit = Number(
-      sp?.price ??
-      rec.unit_price ??
-      rec.unit_price_snapshot ??
-      rec.price_snapshot ??
-      rec.price ??
-      0,
-    );
-    return sum + unit * Number(rec.quantity ?? 1);
-  }, 0)
   const belowDeliveryMin =
-    fulfillmentMode === 'delivery' && deliveryMinAmount > 0 && estimatedSubtotal < deliveryMinAmount
+    fulfillmentMode === 'delivery' && deliveryMinAmount > 0 && Number(cartTotal ?? 0) < deliveryMinAmount
   const missingDeliveryDetails =
     fulfillmentMode === 'delivery' &&
     (deliveryAddress.trim().length < 5 || deliveryPhone.trim().length < 10)
@@ -442,8 +427,7 @@ export function CheckoutScreen({
                   fontWeight: 600,
                 }}
               >
-                Add ?{(deliveryMinAmount - estimatedSubtotal).toFixed(2)} more to reach the ?
-                {deliveryMinAmount.toFixed(2)} minimum for home delivery.
+                Add {formatPrice(Math.max(0, deliveryMinAmount - Number(cartTotal ?? 0)), currencyCode)} more to reach the {formatPrice(deliveryMinAmount, currencyCode)} minimum for home delivery.
               </div>
             )}
             <div>
