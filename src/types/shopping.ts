@@ -24,6 +24,8 @@ export type StoreDetails = {
   phone: string | null
   timezone: string
   is_active: boolean
+  delivery_enabled?: boolean
+  delivery_min_order_amount?: number
 }
 
 export type StoreRole = 'owner' | 'manager' | 'staff'
@@ -87,6 +89,8 @@ export type StorePaymentSettings = {
   cashier_payment_enabled: boolean
   merchant_upi_id?: string | null
   merchant_upi_name?: string | null
+  delivery_enabled?: boolean
+  delivery_min_order_amount?: number
 }
 
 export type VerificationPolicyMode =
@@ -141,6 +145,9 @@ export type OrderSummary = {
   placed_at: string
   paid_at: string | null
   cancelled_at: string | null
+  fulfillment_mode?: 'in_store' | 'delivery'
+  delivery_address?: string | null
+  delivery_phone?: string | null
   order_items: OrderItemSummary[]
   verification_events?: VerificationEvent[]
 }

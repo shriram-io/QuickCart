@@ -148,7 +148,7 @@ export function OwnerStoreAdmin({
           .single(),
         supabase
           .from('store_payment_settings')
-          .select('store_id, online_payment_enabled, cashier_payment_enabled, merchant_upi_id, merchant_upi_name')
+          .select('store_id, online_payment_enabled, cashier_payment_enabled, merchant_upi_id, merchant_upi_name, delivery_enabled, delivery_min_order_amount')
           .eq('store_id', storeId)
           .maybeSingle(),
         supabase
@@ -383,6 +383,8 @@ export function OwnerStoreAdmin({
         .update({
           cashier_payment_enabled: paymentSettings.cashier_payment_enabled,
           online_payment_enabled: paymentSettings.online_payment_enabled,
+          delivery_enabled: Boolean(paymentSettings.delivery_enabled),
+          delivery_min_order_amount: Number(paymentSettings.delivery_min_order_amount ?? 0),
           merchant_upi_id: paymentSettings.merchant_upi_id?.trim() || null,
           merchant_upi_name: paymentSettings.merchant_upi_name?.trim() || null,
         })
@@ -886,6 +888,73 @@ export function OwnerStoreAdmin({
           />
         </label>
       </div>
+
+      
+        <div
+          style={{
+            marginTop: '12px',
+            padding: '12px',
+            borderRadius: '10px',
+            border: '1px solid #d1fae5',
+            background: '#f0fdf4',
+          }}
+        >
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '14px',
+              fontWeight: 600,
+              color: '#14532d',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(paymentSettings.delivery_enabled)}
+              disabled={paymentSaving}
+              onChange={event =>
+                setPaymentSettings({
+                  ...paymentSettings,
+                  delivery_enabled: event.target.checked,
+                })
+              }
+            />
+            Enable Online Shop &amp; Home Delivery
+          </label>
+          <p style={{ margin: '4px 0 8px 24px', fontSize: '12px', color: '#475569' }}>
+            Allow shoppers to browse your catalog, enter a delivery address, and place orders from home.
+          </p>
+          {paymentSettings.delivery_enabled && (
+            <div style={{ marginLeft: '24px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px', color: '#14532d' }}>
+                Minimum Order Amount for Home Delivery (?)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                disabled={paymentSaving}
+                value={paymentSettings.delivery_min_order_amount ?? 0}
+                onChange={event =>
+                  setPaymentSettings({
+                    ...paymentSettings,
+                    delivery_min_order_amount: Math.max(0, Number(event.target.value) || 0),
+                  })
+                }
+                placeholder="e.g. 300"
+                style={{
+                  width: '180px',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                }}
+              />
+            </div>
+          )}
+        </div>
 
       {paymentSettings.online_payment_enabled && (
             <div className="verification-gate-banner pending">

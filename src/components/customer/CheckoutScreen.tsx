@@ -57,6 +57,9 @@ export function CheckoutScreen({
     createIdempotencyKey(),
   )
   const [submitting, setSubmitting] = useState(false)
+  const [fulfillmentMode, setFulfillmentMode] = useState<'in_store' | 'delivery'>('in_store')
+  const [deliveryAddress, setDeliveryAddress] = useState('')
+  const [deliveryPhone, setDeliveryPhone] = useState('')
   const [submitError, setSubmitError] = useState('')
 
   const currencyCode = cartItems[0]?.currency_code ?? 'INR'
@@ -144,6 +147,10 @@ export function CheckoutScreen({
       submitting ||
       !sessionId ||
       cartItems.length === 0 ||
+      belowDeliveryMin ||
+      missingDeliveryDetails ||
+              belowDeliveryMin ||
+              missingDeliveryDetails ||
       !hasAvailableMethod
     ) {
       return
@@ -158,6 +165,23 @@ export function CheckoutScreen({
         p_payment_method: selectedMethod,
         p_idempotency_key: idempotencyKey,
       })
+
+      if (!error && data && fulfillmentMode === 'delivery') {
+        const orderRow = Array.isArray(data) ? data[0] : data
+        const createdOrderId =
+          (orderRow as { id?: string; order_id?: string } | null)?.id ??
+          (orderRow as { order_id?: string } | null)?.order_id
+        if (createdOrderId) {
+          await supabase
+            .from('orders')
+            .update({
+              fulfillment_mode: 'delivery',
+              delivery_address: deliveryAddress.trim(),
+              delivery_phone: deliveryPhone.trim(),
+            })
+            .eq('id', createdOrderId)
+        }
+      }
 
       if (error) {
         throw new Error(error.message)
@@ -178,6 +202,18 @@ export function CheckoutScreen({
       setSubmitting(false)
     }
   }
+
+  const deliveryEnabled = Boolean(paymentSettings?.delivery_enabled)
+  const deliveryMinAmount = Number(paymentSettings?.delivery_min_order_amount ?? 0)
+  const estimatedSubtotal = cartItems.reduce(
+    (sum, item) => sum + Number((item as { unit_price?: number; price?: number; line_total?: number; store_product?: { price?: number } }).store_product?.price ?? (item as { unit_price?: number; price?: number }).unit_price ?? (item as { price?: number }).price ?? 0) * Number(item.quantity ?? 1),
+    0,
+  )
+  const belowDeliveryMin =
+    fulfillmentMode === 'delivery' && deliveryMinAmount > 0 && estimatedSubtotal < deliveryMinAmount
+  const missingDeliveryDetails =
+    fulfillmentMode === 'delivery' &&
+    (deliveryAddress.trim().length < 5 || deliveryPhone.trim().length < 10)
 
   return (
     <section className="shopping-workspace">
@@ -329,6 +365,118 @@ export function CheckoutScreen({
         {submitError && <p className="app-error">{submitError}</p>}
 
         <div className="cart-footer-actions">
+          
+      <section className="checkout-card" style={{ marginTop: '12px', marginBottom: '12px' }}>
+        <div style={{ fontWeight: 700, fontSize: '15px', marginBottom: '8px' }}>
+          Fulfillment Option
+        </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => setFulfillmentMode('in_store')}
+            style={{
+              flex: 1,
+              minWidth: '140px',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              border: fulfillmentMode === 'in_store' ? '2px solid #14532d' : '1px solid #cbd5e1',
+              background: fulfillmentMode === 'in_store' ? '#f0fdf4' : '#ffffff',
+              color: fulfillmentMode === 'in_store' ? '#14532d' : '#334155',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            In-Store Self-Scan
+          </button>
+          <button
+            type="button"
+            disabled={!deliveryEnabled || submitting}
+            onClick={() => setFulfillmentMode('delivery')}
+            style={{
+              flex: 1,
+              minWidth: '140px',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              border: fulfillmentMode === 'delivery' ? '2px solid #14532d' : '1px solid #cbd5e1',
+              background: !deliveryEnabled
+                ? '#f1f5f9'
+                : fulfillmentMode === 'delivery'
+                  ? '#f0fdf4'
+                  : '#ffffff',
+              color: !deliveryEnabled
+                ? '#94a3b8'
+                : fulfillmentMode === 'delivery'
+                  ? '#14532d'
+                  : '#334155',
+              fontWeight: 600,
+              cursor: !deliveryEnabled ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Home Delivery{!deliveryEnabled ? ' (Off)' : ''}
+          </button>
+        </div>
+
+        {fulfillmentMode === 'delivery' && deliveryEnabled && (
+          <div style={{ marginTop: '12px', display: 'grid', gap: '10px' }}>
+            {belowDeliveryMin && (
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#991b1b',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                }}
+              >
+                Add ?{(deliveryMinAmount - estimatedSubtotal).toFixed(2)} more to reach the ?
+                {deliveryMinAmount.toFixed(2)} minimum for home delivery.
+              </div>
+            )}
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                Delivery Address
+              </label>
+              <textarea
+                rows={2}
+                value={deliveryAddress}
+                disabled={submitting}
+                onChange={event => setDeliveryAddress(event.target.value)}
+                placeholder="House/Flat No., Street, Landmark, Area"
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '13px',
+                }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                Contact Phone Number
+              </label>
+              <input
+                type="tel"
+                value={deliveryPhone}
+                disabled={submitting}
+                onChange={event => setDeliveryPhone(event.target.value)}
+                placeholder="10-digit mobile number"
+                style={{
+                  width: '100%',
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  fontSize: '13px',
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </section>
+
           <button
             className="primary-button"
             type="button"

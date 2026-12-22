@@ -106,6 +106,46 @@ return (
       </button>
 
       <button
+        type="button"
+        disabled={!(store as { delivery_enabled?: boolean } | null)?.delivery_enabled}
+        onClick={onOpenScanner}
+        style={{
+          marginTop: '10px',
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '13px 16px',
+          borderRadius: '12px',
+          border: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+            ? '1.5px solid #14532d'
+            : '1.5px solid #cbd5e1',
+          background: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+            ? '#f0fdf4'
+            : '#f1f5f9',
+          color: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+            ? '#14532d'
+            : '#64748b',
+          fontWeight: 600,
+          fontSize: '14px',
+          cursor: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+            ? 'pointer'
+            : 'not-allowed',
+          opacity: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled ? 1 : 0.72,
+        }}
+      >
+        <span>
+          Shop Online (Home Delivery)
+          {!(store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+            ? ' ? Disabled by store'
+            : Number((store as { delivery_min_order_amount?: number } | null)?.delivery_min_order_amount ?? 0) > 0
+              ? ` ? Min ?${Number((store as { delivery_min_order_amount?: number } | null)?.delivery_min_order_amount)}`
+              : ''}
+        </span>
+        <ChevronRight size={18} />
+      </button>
+
+      <button
         className="secondary-button customer-cart-cta"
         type="button"
         onClick={onOpenCart}

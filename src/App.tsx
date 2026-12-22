@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Search,
   LogOut,
-  LockKeyhole,  Download,
+  LockKeyhole,
+  Download,
 } from 'lucide-react'
 
 import { CartScreen } from './components/customer/CartScreen'
