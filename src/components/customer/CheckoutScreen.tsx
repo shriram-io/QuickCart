@@ -172,7 +172,7 @@ export function CheckoutScreen({
           (orderRow as { id?: string; order_id?: string } | null)?.id ??
           (orderRow as { order_id?: string } | null)?.order_id
         if (createdOrderId) {
-          await supabase
+          const { error: deliveryUpdateError } = await supabase
             .from('orders')
             .update({
               fulfillment_mode: 'delivery',
@@ -180,6 +180,9 @@ export function CheckoutScreen({
               delivery_phone: deliveryPhone.trim(),
             })
             .eq('id', createdOrderId)
+          if (deliveryUpdateError) {
+            console.error('Failed to save delivery details:', deliveryUpdateError)
+          }
         }
       }
 
