@@ -929,7 +929,7 @@ export function OwnerStoreAdmin({
           {paymentSettings.delivery_enabled && (
             <div style={{ marginLeft: '24px' }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px', color: '#14532d' }}>
-                Minimum Order Amount for Home Delivery (?)
+                Minimum Order Amount for Home Delivery (Rs.)
               </label>
               <input
                 type="number"

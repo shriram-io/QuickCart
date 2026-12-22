@@ -1,3 +1,5 @@
+import { supabase } from '../../lib/supabase'
+import { useEffect, useState } from 'react'
 import {
 ArrowLeft,
 ChevronRight,
@@ -32,6 +34,32 @@ onOpenHistory,
 onExitStore,
 }: ShoppingHomeProps) {
 const locationLabel = [store?.city, store?.state].filter(Boolean).join(', ')
+
+  const [liveDelivery, setLiveDelivery] = useState<{ enabled: boolean; minAmount: number }>({
+    enabled: Boolean((store as { delivery_enabled?: boolean } | null)?.delivery_enabled),
+    minAmount: Number((store as { delivery_min_order_amount?: number } | null)?.delivery_min_order_amount ?? 0),
+  })
+
+  useEffect(() => {
+    const storeId = (store as { id?: string } | null)?.id
+    if (!storeId) return
+    let active = true
+    void supabase
+      .from('store_payment_settings')
+      .select('delivery_enabled, delivery_min_order_amount')
+      .eq('store_id', storeId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!active || !data) return
+        setLiveDelivery({
+          enabled: Boolean(data.delivery_enabled),
+          minAmount: Number(data.delivery_min_order_amount ?? 0),
+        })
+      })
+    return () => {
+      active = false
+    }
+  }, [store])
 
 return (
 <section className="shopping-workspace">
@@ -107,7 +135,7 @@ return (
 
       <button
         type="button"
-        disabled={!(store as { delivery_enabled?: boolean } | null)?.delivery_enabled}
+        disabled={!liveDelivery.enabled}
         onClick={onOpenScanner}
         style={{
           marginTop: '10px',
@@ -117,29 +145,29 @@ return (
           justifyContent: 'space-between',
           padding: '13px 16px',
           borderRadius: '12px',
-          border: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+          border: liveDelivery.enabled
             ? '1.5px solid #14532d'
             : '1.5px solid #cbd5e1',
-          background: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+          background: liveDelivery.enabled
             ? '#f0fdf4'
             : '#f1f5f9',
-          color: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+          color: liveDelivery.enabled
             ? '#14532d'
             : '#64748b',
           fontWeight: 600,
           fontSize: '14px',
-          cursor: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled
+          cursor: liveDelivery.enabled
             ? 'pointer'
             : 'not-allowed',
-          opacity: (store as { delivery_enabled?: boolean } | null)?.delivery_enabled ? 1 : 0.72,
+          opacity: liveDelivery.enabled ? 1 : 0.72,
         }}
       >
         <span>
           Shop Online (Home Delivery)
-          {!(store as { delivery_enabled?: boolean } | null)?.delivery_enabled
-            ? ' ? Disabled by store'
-            : Number((store as { delivery_min_order_amount?: number } | null)?.delivery_min_order_amount ?? 0) > 0
-              ? ` ? Min ?${Number((store as { delivery_min_order_amount?: number } | null)?.delivery_min_order_amount)}`
+          {!liveDelivery.enabled
+            ? ' - Disabled by store'
+            : liveDelivery.minAmount > 0
+              ? ` | Min Rs. ${liveDelivery.minAmount}`
               : ''}
         </span>
         <ChevronRight size={18} />
