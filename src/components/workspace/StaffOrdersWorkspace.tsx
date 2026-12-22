@@ -643,6 +643,55 @@ export function StaffOrdersWorkspace({
               <div
                 style={{
                   marginTop: '10px',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  background: '#f0fdf4',
+                  border: '1px solid #86efac',
+                  fontSize: '13px',
+                  color: '#14532d',
+                  display: 'grid',
+                  gap: '4px',
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: '14px' }}>
+                  Home Delivery Details
+                </div>
+                <div>
+                  <strong>Address:</strong>{' '}
+                  {(selectedOrder as { delivery_address?: string | null }).delivery_address || 'Not provided'}
+                </div>
+                <div>
+                  <strong>Phone:</strong>{' '}
+                  {(selectedOrder as { delivery_phone?: string | null }).delivery_phone || 'Not provided'}
+                </div>
+                <div>
+                  <strong>Payment Status:</strong>{' '}
+                  <span style={{ fontWeight: 700, color: selectedOrder.status === 'paid' ? '#166534' : '#b45309' }}>
+                    {selectedOrder.status === 'paid'
+                      ? 'PAID'
+                      : selectedOrder.payment_method === 'online'
+                        ? 'NOT PAID YET (Online Pending)'
+                        : 'NOT PAID YET (Collect Payment on Delivery / Cashier)'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div
+                style={{
+                  marginTop: '8px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: '#64748b',
+                }}
+              >
+                Fulfillment: In-Store Self-Scan ? Payment:{' '}
+                {selectedOrder.status === 'paid' ? 'PAID' : 'UNPAID'}
+              </div>
+            )}
+            {(selectedOrder as { fulfillment_mode?: string }).fulfillment_mode === 'delivery' ? (
+              <div
+                style={{
+                  marginTop: '10px',
                   padding: '10px 12px',
                   borderRadius: '10px',
                   background: '#f0fdf4',
