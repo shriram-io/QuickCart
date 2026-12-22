@@ -166,26 +166,6 @@ export function CheckoutScreen({
         p_idempotency_key: idempotencyKey,
       })
 
-      if (!error && data && fulfillmentMode === 'delivery') {
-        const orderRow = Array.isArray(data) ? data[0] : data
-        const createdOrderId =
-          typeof orderRow === 'string'
-            ? orderRow
-            : ((orderRow as { id?: string; order_id?: string; orderId?: string } | null)?.id ??
-               (orderRow as { order_id?: string } | null)?.order_id ??
-               (orderRow as { orderId?: string } | null)?.orderId)
-        if (createdOrderId) {
-          const { error: deliveryRpcError } = await supabase.rpc('set_order_delivery_details', {
-            p_order_id: createdOrderId,
-            p_address: deliveryAddress.trim(),
-            p_phone: deliveryPhone.trim(),
-          })
-          if (deliveryRpcError) {
-            console.error('set_order_delivery_details failed:', deliveryRpcError)
-          }
-        }
-      }
-
       if (error) {
         throw new Error(error.message)
       }
