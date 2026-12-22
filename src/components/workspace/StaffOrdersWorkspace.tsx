@@ -33,7 +33,7 @@ type StaffOrdersWorkspaceProps = {
 }
 
 type WorkspaceSection = 'orders' | 'policy'
-type OrderTab = 'pending' | 'history'
+type OrderTab = 'pending' | 'history' | 'delivery'
 
 function formatTimestamp(iso: string | null) {
   if (!iso) return 'â€”'
@@ -123,6 +123,7 @@ export function StaffOrdersWorkspace({
           fulfillment_mode,
           delivery_address,
           delivery_phone,
+          delivery_eta,
           currency_code,
           subtotal,
           tax_amount,
@@ -237,8 +238,29 @@ export function StaffOrdersWorkspace({
   )
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); const filteredHistoryOrders = historyOrders.filter(o => { if (historyStatusFilter === 'paid' && o.status !== 'paid') return false; if (historyStatusFilter === 'cancelled' && o.status !== 'cancelled' && o.status !== 'expired') return false; const ms = new Date(o.placed_at).getTime(); if (historyDateFilter === 'today' && ms < todayStart.getTime()) return false; if (historyDateFilter === '7d' && ms < filterRefNowMs - 604800000) return false; return true; }); const historyPaidOrders = filteredHistoryOrders.filter(o => o.status === 'paid'); const historyRevenueTotal = historyPaidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0); const historyCurrency = filteredHistoryOrders[0]?.currency_code ?? orders[0]?.currency_code ?? 'INR'; const handleExportHistoryCsv = () => { const rows = filteredHistoryOrders.map(o => [o.order_number, o.status, o.payment_method, o.order_items.reduce((s, i) => s + i.quantity, 0), o.subtotal, o.tax_amount, o.total_amount, o.currency_code, o.placed_at, o.paid_at ?? ''].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')); const csv = ['Order Number,Status,Payment Method,Items,Subtotal,Tax,Total,Currency,Placed At,Paid At', ...rows].join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const a = document.createElement('a'); a.href = url; a.download = 'quickcart-orders-' + historyDateFilter + '.csv'; a.click(); URL.revokeObjectURL(url); }; const visibleOrders = (
-    activeTab === 'pending' ? pendingOrders : filteredHistoryOrders
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); const filteredHistoryOrders = historyOrders.filter(o => { if (historyStatusFilter === 'paid' && o.status !== 'paid') return false; if (historyStatusFilter === 'cancelled' && o.status !== 'cancelled' && o.status !== 'expired') return false; const ms = new Date(o.placed_at).getTime(); if (historyDateFilter === 'today' && ms < todayStart.getTime()) return false; if (historyDateFilter === '7d' && ms < filterRefNowMs - 604800000) return false; return true; }); const historyPaidOrders = filteredHistoryOrders.filter(o => o.status === 'paid'); const historyRevenueTotal = historyPaidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0); const historyCurrency = filteredHistoryOrders[0]?.currency_code ?? orders[0]?.currency_code ?? 'INR'; const handleExportHistoryCsv = () => { const rows = filteredHistoryOrders.map(o => [o.order_number, o.status, o.payment_method, o.order_items.reduce((s, i) => s + i.quantity, 0), o.subtotal, o.tax_amount, o.total_amount, o.currency_code, o.placed_at, o.paid_at ?? ''].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')); const csv = ['Order Number,Status,Payment Method,Items,Subtotal,Tax,Total,Currency,Placed At,Paid At', ...rows].join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const a = document.createElement('a'); a.href = url; a.download = 'quickcart-orders-' + historyDateFilter + '.csv'; a.click(); URL.revokeObjectURL(url); }; const deliveryOrders = orders.filter(
+    o => (o as { fulfillment_mode?: string }).fulfillment_mode === 'delivery'
+  );
+  const [deliveryEtaDraft, setDeliveryEtaDraft] = useState('');
+  const [savingEta, setSavingEta] = useState(false);
+
+  const handleSaveDeliveryEta = async (orderId: string) => {
+    if (!deliveryEtaDraft.trim()) return;
+    setSavingEta(true);
+    try {
+      await supabase
+        .from('orders')
+        .update({ delivery_eta: deliveryEtaDraft.trim() })
+        .eq('id', orderId);
+      setDeliveryEtaDraft('');
+      await loadStoreOrders();
+    } finally {
+      setSavingEta(false);
+    }
+  };
+
+  const visibleOrders = (
+    activeTab === 'pending' ? pendingOrders : activeTab === 'delivery' ? deliveryOrders : filteredHistoryOrders
   ).filter(order => {
     if (!normalizedQuery) return true
     return (
@@ -674,6 +696,42 @@ export function StaffOrdersWorkspace({
                         : 'NOT PAID YET (Collect Payment on Delivery / Cashier)'}
                   </span>
                 </div>
+                <div style={{ marginTop: '6px', display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <strong>Delivery Time:</strong>{' '}
+                  <span>{(selectedOrder as { delivery_eta?: string | null }).delivery_eta || 'Not set yet'}</span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                  <input
+                    type="text"
+                    placeholder="e.g. Today, 6:30 PM or 30 mins"
+                    value={deliveryEtaDraft}
+                    onChange={e => setDeliveryEtaDraft(e.target.value)}
+                    style={{
+                      flex: 1,
+                      padding: '6px 8px',
+                      borderRadius: '6px',
+                      border: '1px solid #86efac',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={savingEta || !deliveryEtaDraft.trim()}
+                    onClick={() => void handleSaveDeliveryEta(selectedOrder.id)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: '#15803d',
+                      color: '#fff',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: savingEta || !deliveryEtaDraft.trim() ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {savingEta ? 'Saving...' : 'Set ETA'}
+                  </button>
+                </div>
               </div>
             ) : (
               <div
@@ -1106,6 +1164,13 @@ export function StaffOrdersWorkspace({
           <CheckCircle2 size={15} />
           Completed / Closed ({historyOrders.length})
         </button>
+          <button
+            type="button"
+            className={activeTab === 'delivery' ? 'staff-tab active' : 'staff-tab'}
+            onClick={() => setActiveTab('delivery')}
+          >
+            Home Delivery ({deliveryOrders.length})
+          </button>
       </div>
 
       {activeTab === 'history' && (<div className="store-stats" style={{ marginBottom: 12 }}><div className="stat-card"><CheckCircle2 size={18} /><div><small>Paid orders ({historyDateFilter.toUpperCase()})</small><strong>{historyPaidOrders.length}</strong></div></div><div className="stat-card"><Banknote size={18} /><div><small>Collected revenue</small><strong>{formatPrice(historyRevenueTotal, historyCurrency)}</strong></div></div></div>)}{activeTab === 'history' && (<div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}><select className="policy-select" style={{ width: 'auto', flex: '1 1 110px' }} value={historyDateFilter} onChange={e => setHistoryDateFilter(e.target.value as 'today' | '7d' | 'all')}><option value="today">Today</option><option value="7d">Last 7 Days</option><option value="all">All Dates</option></select><select className="policy-select" style={{ width: 'auto', flex: '1 1 110px' }} value={historyStatusFilter} onChange={e => setHistoryStatusFilter(e.target.value as 'all' | 'paid' | 'cancelled')}><option value="all">All Statuses</option><option value="paid">Paid Only</option><option value="cancelled">Cancelled / Expired</option></select><button className="secondary-button" type="button" disabled={filteredHistoryOrders.length === 0} onClick={handleExportHistoryCsv}><Download size={15} />Export CSV</button></div>)}<div className="staff-search-row">

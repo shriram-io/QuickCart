@@ -192,7 +192,7 @@ export function CheckoutScreen({
     fulfillmentMode === 'delivery' && deliveryMinAmount > 0 && Number(cartTotal ?? 0) < deliveryMinAmount
   const missingDeliveryDetails =
     fulfillmentMode === 'delivery' &&
-    (deliveryAddress.trim().length < 5 || deliveryPhone.trim().length < 10)
+    (deliveryAddress.trim().length < 5 || deliveryPhone.replace(/\D/g, '').length < 10)
 
   return (
     <section className="shopping-workspace">
