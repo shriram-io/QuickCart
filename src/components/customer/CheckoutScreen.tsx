@@ -205,10 +205,21 @@ export function CheckoutScreen({
 
   const deliveryEnabled = Boolean(paymentSettings?.delivery_enabled)
   const deliveryMinAmount = Number(paymentSettings?.delivery_min_order_amount ?? 0)
-  const estimatedSubtotal = cartItems.reduce(
-    (sum, item) => sum + Number((item as { unit_price?: number; price?: number; line_total?: number; store_product?: { price?: number } }).store_product?.price ?? (item as { unit_price?: number; price?: number }).unit_price ?? (item as { price?: number }).price ?? 0) * Number(item.quantity ?? 1),
-    0,
-  )
+  const estimatedSubtotal = cartItems.reduce((sum, item) => {
+    const rec = item as unknown as Record<string, unknown>;
+    const sp = (rec.store_product ?? rec.store_products) as Record<string, unknown> | undefined;
+    const lineTotal = Number(rec.line_total ?? rec.total_price ?? 0);
+    if (lineTotal > 0) return sum + lineTotal;
+    const unit = Number(
+      sp?.price ??
+      rec.unit_price ??
+      rec.unit_price_snapshot ??
+      rec.price_snapshot ??
+      rec.price ??
+      0,
+    );
+    return sum + unit * Number(rec.quantity ?? 1);
+  }, 0)
   const belowDeliveryMin =
     fulfillmentMode === 'delivery' && deliveryMinAmount > 0 && estimatedSubtotal < deliveryMinAmount
   const missingDeliveryDetails =
