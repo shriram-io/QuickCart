@@ -167,7 +167,6 @@ export function CheckoutScreen({
       })
 
       if (!error && data && fulfillmentMode === 'delivery') {
-        console.log('checkout_cart RPC response:', data)
         const orderRow = Array.isArray(data) ? data[0] : data
         const createdOrderId =
           typeof orderRow === 'string'
@@ -176,19 +175,14 @@ export function CheckoutScreen({
                (orderRow as { order_id?: string } | null)?.order_id ??
                (orderRow as { orderId?: string } | null)?.orderId)
         if (createdOrderId) {
-          const { error: deliveryUpdateError } = await supabase
-            .from('orders')
-            .update({
-              fulfillment_mode: 'delivery',
-              delivery_address: deliveryAddress.trim(),
-              delivery_phone: deliveryPhone.trim(),
-            })
-            .eq('id', createdOrderId)
-          if (deliveryUpdateError) {
-            console.error('Failed to save delivery details:', deliveryUpdateError)
+          const { error: deliveryRpcError } = await supabase.rpc('set_order_delivery_details', {
+            p_order_id: createdOrderId,
+            p_address: deliveryAddress.trim(),
+            p_phone: deliveryPhone.trim(),
+          })
+          if (deliveryRpcError) {
+            console.error('set_order_delivery_details failed:', deliveryRpcError)
           }
-        } else {
-          console.error('Could not extract order ID from checkout_cart response:', data)
         }
       }
 
