@@ -120,6 +120,9 @@ export function StaffOrdersWorkspace({
           store_id,
           status,
           payment_method,
+          fulfillment_mode,
+          delivery_address,
+          delivery_phone,
           currency_code,
           subtotal,
           tax_amount,
@@ -636,6 +639,42 @@ export function StaffOrdersWorkspace({
             </span>
             <h2>{selectedOrder.order_number}</h2>
             <small className="mono-id">ID: {selectedOrder.id}</small>
+            {(selectedOrder as { fulfillment_mode?: string }).fulfillment_mode === 'delivery' ? (
+              <div
+                style={{
+                  marginTop: '10px',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  background: '#f0fdf4',
+                  border: '1px solid #86efac',
+                  fontSize: '13px',
+                  color: '#14532d',
+                }}
+              >
+                <div style={{ fontWeight: 700, marginBottom: '4px' }}>
+                  Home Delivery Order
+                </div>
+                <div>
+                  <strong>Address:</strong>{' '}
+                  {(selectedOrder as { delivery_address?: string | null }).delivery_address || 'Not provided'}
+                </div>
+                <div>
+                  <strong>Phone:</strong>{' '}
+                  {(selectedOrder as { delivery_phone?: string | null }).delivery_phone || 'Not provided'}
+                </div>
+              </div>
+            ) : (
+              <div
+                style={{
+                  marginTop: '8px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: '#64748b',
+                }}
+              >
+                Fulfillment: In-Store Self-Scan
+              </div>
+            )}
           </div>
 
           <strong className="staff-order-total-hero">
@@ -1085,6 +1124,32 @@ export function StaffOrdersWorkspace({
                 <div className="staff-order-card-top">
                   <strong>{order.order_number}</strong>
                   <div className="staff-order-badges">
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        letterSpacing: '0.03em',
+                        background:
+                          (order as { fulfillment_mode?: string }).fulfillment_mode === 'delivery'
+                            ? '#dcfce7'
+                            : '#f1f5f9',
+                        color:
+                          (order as { fulfillment_mode?: string }).fulfillment_mode === 'delivery'
+                            ? '#14532d'
+                            : '#475569',
+                        border:
+                          (order as { fulfillment_mode?: string }).fulfillment_mode === 'delivery'
+                            ? '1px solid #86efac'
+                            : '1px solid #cbd5e1',
+                      }}
+                    >
+                      {(order as { fulfillment_mode?: string }).fulfillment_mode === 'delivery'
+                        ? 'HOME DELIVERY'
+                        : 'IN-STORE'}
+                    </span>
                     {latestVer && !isPaid && !isCancelled && (
                       <span
                         className={`order-status-badge ${
