@@ -91,7 +91,7 @@ export function CheckoutScreen({
       try {
         const { data, error } = await supabase
           .from('store_payment_settings')
-          .select('store_id, online_payment_enabled, cashier_payment_enabled')
+          .select('store_id, online_payment_enabled, cashier_payment_enabled, delivery_enabled, delivery_min_order_amount')
           .eq('store_id', storeId)
           .maybeSingle()
 
