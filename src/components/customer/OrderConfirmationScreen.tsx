@@ -422,7 +422,24 @@ return (
       </div>
     </div>
 
-    <div className="confirmation-header">
+    {(order as unknown as { fulfillment_mode?: string }).fulfillment_mode === 'delivery' && (
+        <div
+          style={{
+            marginBottom: '12px',
+            padding: '12px',
+            borderRadius: '10px',
+            background: '#f0fdf4',
+            border: '1px solid #86efac',
+            color: '#14532d',
+            fontSize: '13px',
+          }}
+        >
+          <strong>Home Delivery ETA:</strong>{' '}
+          {(order as unknown as { delivery_eta?: string | null }).delivery_eta ||
+            'The store will update your delivery time shortly.'}
+        </div>
+      )}
+      <div className="confirmation-header">
       <div
         className={`confirmation-status-icon ${
           isPaid ? 'paid' : isCancelled ? 'cancelled' : 'pending'

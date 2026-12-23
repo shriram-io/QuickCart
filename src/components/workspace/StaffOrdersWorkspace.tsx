@@ -239,7 +239,9 @@ export function StaffOrdersWorkspace({
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0); const filteredHistoryOrders = historyOrders.filter(o => { if (historyStatusFilter === 'paid' && o.status !== 'paid') return false; if (historyStatusFilter === 'cancelled' && o.status !== 'cancelled' && o.status !== 'expired') return false; const ms = new Date(o.placed_at).getTime(); if (historyDateFilter === 'today' && ms < todayStart.getTime()) return false; if (historyDateFilter === '7d' && ms < filterRefNowMs - 604800000) return false; return true; }); const historyPaidOrders = filteredHistoryOrders.filter(o => o.status === 'paid'); const historyRevenueTotal = historyPaidOrders.reduce((s, o) => s + Number(o.total_amount || 0), 0); const historyCurrency = filteredHistoryOrders[0]?.currency_code ?? orders[0]?.currency_code ?? 'INR'; const handleExportHistoryCsv = () => { const rows = filteredHistoryOrders.map(o => [o.order_number, o.status, o.payment_method, o.order_items.reduce((s, i) => s + i.quantity, 0), o.subtotal, o.tax_amount, o.total_amount, o.currency_code, o.placed_at, o.paid_at ?? ''].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')); const csv = ['Order Number,Status,Payment Method,Items,Subtotal,Tax,Total,Currency,Placed At,Paid At', ...rows].join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); const a = document.createElement('a'); a.href = url; a.download = 'quickcart-orders-' + historyDateFilter + '.csv'; a.click(); URL.revokeObjectURL(url); }; const deliveryOrders = orders.filter(
-    o => (o as { fulfillment_mode?: string }).fulfillment_mode === 'delivery'
+    o =>
+      (o as { fulfillment_mode?: string }).fulfillment_mode === 'delivery' &&
+      o.status === 'awaiting_cashier_payment'
   );
   const [deliveryEtaDraft, setDeliveryEtaDraft] = useState('');
   const [savingEta, setSavingEta] = useState(false);
