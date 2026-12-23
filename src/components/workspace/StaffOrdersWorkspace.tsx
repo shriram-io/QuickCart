@@ -1168,8 +1168,32 @@ export function StaffOrdersWorkspace({
             type="button"
             className={activeTab === 'delivery' ? 'staff-tab active' : 'staff-tab'}
             onClick={() => setActiveTab('delivery')}
+            style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
-            Home Delivery ({deliveryOrders.length})
+            <span>Home Delivery</span>
+            {deliveryOrders.length > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '-6px',
+                  right: '-6px',
+                  minWidth: '20px',
+                  height: '20px',
+                  padding: '0 6px',
+                  borderRadius: '999px',
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 1px 4px rgba(0,0,0,0.2)',
+                }}
+              >
+                {deliveryOrders.length}
+              </span>
+            )}
           </button>
       </div>
 
