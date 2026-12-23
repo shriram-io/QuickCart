@@ -164,6 +164,9 @@ export function CheckoutScreen({
         p_session_id: sessionId,
         p_payment_method: selectedMethod,
         p_idempotency_key: idempotencyKey,
+        p_fulfillment_mode: fulfillmentMode,
+        p_delivery_address: fulfillmentMode === 'delivery' ? deliveryAddress.trim() : null,
+        p_delivery_phone: fulfillmentMode === 'delivery' ? deliveryPhone.trim() : null,
       })
 
       if (error) {
