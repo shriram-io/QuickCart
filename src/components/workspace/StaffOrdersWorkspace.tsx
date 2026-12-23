@@ -226,7 +226,7 @@ export function StaffOrdersWorkspace({
   }, [selectedOrderId])
 
   const pendingOrders = orders
-    .filter(order => order.status === 'awaiting_cashier_payment')
+    .filter(order => order.status === 'awaiting_cashier_payment' && (order as { fulfillment_mode?: string }).fulfillment_mode !== 'delivery')
     .slice()
     .sort(
       (a, b) =>
