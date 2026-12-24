@@ -422,7 +422,7 @@ return (
       </div>
     </div>
 
-    {(order as unknown as { fulfillment_mode?: string }).fulfillment_mode === 'delivery' && (
+    {(order as unknown as { fulfillment_mode?: string } | null)?.fulfillment_mode === 'delivery' && (
         <div
           style={{
             marginBottom: '12px',
@@ -435,7 +435,7 @@ return (
           }}
         >
           <strong>Home Delivery ETA:</strong>{' '}
-          {(order as unknown as { delivery_eta?: string | null }).delivery_eta ||
+          {(order as unknown as { delivery_eta?: string | null } | null)?.delivery_eta ||
             'The store will update your delivery time shortly.'}
         </div>
       )}
