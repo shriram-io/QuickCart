@@ -459,10 +459,10 @@ export function OwnerStoreAdmin({
     setMemberMessage('')
 
     try {
-      const { error } = await supabase.from('store_members').insert({
-        store_id: storeId,
-        user_id: trimmedUserId,
-        role: newMemberRole,
+      const { error } = await supabase.rpc('assign_store_member_by_email', {
+        p_store_id: storeId,
+        p_email: trimmedUserId,
+        p_role: newMemberRole,
       })
 
       if (error) throw new Error(error.message)
@@ -1157,7 +1157,7 @@ export function OwnerStoreAdmin({
         >
           <div className="policy-field">
             <label className="manual-code-label" htmlFor="new-member-uuid">
-              Assign staff/manager by Supabase User UUID
+              Assign staff/manager by Email Address
             </label>
             <input
               id="new-member-uuid"
@@ -1165,7 +1165,7 @@ export function OwnerStoreAdmin({
               value={newMemberUserId}
               disabled={memberSaving}
               onChange={event => setNewMemberUserId(event.target.value)}
-              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              placeholder="staff@example.com"
             />
           </div>
 
