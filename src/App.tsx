@@ -979,6 +979,14 @@ function App() {
 // Automatically refresh the active order on the confirmation screen via
 // Supabase Realtime + a 3-second polling fallback until finalized.
 useEffect(() => {
+    if (!activeOrderId || customerScreen !== 'confirmation') return
+    const etaPollTimer = window.setInterval(() => {
+      void loadOrder(activeOrderId)
+    }, 5000)
+    return () => window.clearInterval(etaPollTimer)
+  }, [activeOrderId, customerScreen, loadOrder])
+
+  useEffect(() => {
 if (!activeOrderId || customerScreen !== 'confirmation') return
 
 const terminalStatuses = ['confirmed', 'paid', 'completed', 'cancelled', 'expired', 'failed']
