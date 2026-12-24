@@ -1344,7 +1344,7 @@ return () => {
           )}
         </section>
 
-        {selectedStore && isManagerOrOwner && (
+        {selectedStore && (
           <OwnerSidebarLayout
             storeName={selectedStore.name}
             role={membership.role}
