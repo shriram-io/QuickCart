@@ -246,16 +246,24 @@ export function StaffOrdersWorkspace({
   const [deliveryEtaDraft, setDeliveryEtaDraft] = useState('');
   const [savingEta, setSavingEta] = useState(false);
 
+  const [etaFeedback, setEtaFeedback] = useState<string | null>(null);
   const handleSaveDeliveryEta = async (orderId: string) => {
     if (!deliveryEtaDraft.trim()) return;
     setSavingEta(true);
+    setEtaFeedback(null);
     try {
-      await supabase
-        .from('orders')
-        .update({ delivery_eta: deliveryEtaDraft.trim() })
-        .eq('id', orderId);
-      setDeliveryEtaDraft('');
-      await loadStoreOrders();
+      const { error } = await supabase.rpc('set_order_delivery_eta', {
+        p_order_id: orderId,
+        p_eta: deliveryEtaDraft.trim(),
+      });
+      if (error) {
+        setEtaFeedback('Failed: ' + error.message);
+        console.error('set_order_delivery_eta error:', error);
+      } else {
+        setEtaFeedback('Saved!');
+        setDeliveryEtaDraft('');
+        await loadStoreOrders();
+      }
     } finally {
       setSavingEta(false);
     }
@@ -734,6 +742,11 @@ export function StaffOrdersWorkspace({
                     {savingEta ? 'Saving...' : 'Set ETA'}
                   </button>
                 </div>
+                {etaFeedback && (
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: etaFeedback.startsWith('Failed') ? '#dc2626' : '#15803d', marginTop: '4px' }}>
+                    {etaFeedback}
+                  </div>
+                )}
               </div>
             ) : (
               <div
