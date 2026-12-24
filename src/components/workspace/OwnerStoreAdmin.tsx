@@ -449,7 +449,7 @@ export function OwnerStoreAdmin({
     const trimmedUserId = newMemberUserId.trim()
     if (!UUID_REGEX.test(trimmedUserId)) {
       setMemberError(
-        'Enter a valid Supabase Auth User UUID (e.g. from Authentication → Users).',
+        'Enter a valid email address.',
       )
       return
     }
