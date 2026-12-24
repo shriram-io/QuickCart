@@ -114,7 +114,33 @@ onRefreshOrder,
 onCancelOrder,
 onDone,
 }: OrderConfirmationScreenProps) {
-const [cancelling, setCancelling] = useState(false)
+const [liveDeliveryEta, setLiveDeliveryEta] = useState<string | null>(null)
+
+  useEffect(() => {
+    const orderId = order?.id
+    if (!orderId) return
+    let active = true
+    const fetchEta = async () => {
+      const { data } = await supabase
+        .from('orders')
+        .select('delivery_eta')
+        .eq('id', orderId)
+        .maybeSingle()
+      if (active && data && typeof data.delivery_eta === 'string' && data.delivery_eta.trim()) {
+        setLiveDeliveryEta(data.delivery_eta.trim())
+      }
+    }
+    void fetchEta()
+    const timer = window.setInterval(() => {
+      void fetchEta()
+    }, 5000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [order?.id])
+
+  const [cancelling, setCancelling] = useState(false)
 const [cancelError, setCancelError] = useState('')
 const [launchingPay, setLaunchingPay] = useState(false)
 const [paymentMessage, setPaymentMessage] = useState('')
@@ -435,7 +461,7 @@ return (
           }}
         >
           <strong>Home Delivery ETA:</strong>{' '}
-          {(order as unknown as { delivery_eta?: string | null } | null)?.delivery_eta ||
+          {liveDeliveryEta || (order as unknown as { delivery_eta?: string | null } | null)?.delivery_eta ||
             'The store will update your delivery time shortly.'}
         </div>
       )}
