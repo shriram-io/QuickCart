@@ -447,7 +447,7 @@ export function OwnerStoreAdmin({
     if (memberSaving) return
 
     const trimmedUserId = newMemberUserId.trim()
-    if (!UUID_REGEX.test(trimmedUserId)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedUserId)) {
       setMemberError(
         'Enter a valid email address.',
       )
