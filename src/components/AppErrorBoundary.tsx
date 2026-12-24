@@ -1,12 +1,12 @@
 import React from 'react'
 
-type State = { hasError: boolean; message: string }
+type State = { hasError: boolean; message: string; stack?: string }
 
 export class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
-  state: State = { hasError: false, message: '' }
+  state: State = { hasError: false, message: '', stack: '' }
 
   static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, message: error?.message || 'Unexpected rendering error' }
+    return { hasError: true, message: error?.message || 'Unexpected rendering error', stack: error?.stack || '' }
   }
 
   componentDidCatch(error: Error) {
@@ -20,6 +20,9 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
           <h2 style={{ marginBottom: '8px', color: '#991b1b' }}>Something went wrong</h2>
           <p style={{ fontSize: '14px', color: '#334155', marginBottom: '16px' }}>
             {this.state.message}
+          </p>
+          <pre style={{ fontSize: '11px', whiteSpace: 'pre-wrap', background: '#f8fafc', padding: '8px', borderRadius: '6px', overflowX: 'auto', marginBottom: '12px' }}>{this.state.stack}</pre>
+          <p>
           </p>
           <button
             type="button"
