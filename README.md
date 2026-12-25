@@ -1,15 +1,21 @@
 # QuickCart
 
-**Express self-scan retail checkout. Role-based cashier operations. Home delivery tracking.**
+**Express self-scan retail checkout, role-based cashier operations, and home delivery tracking.**
 
-QuickCart is a multi-tenant retail and supermarket operations platform that replaces checkout queues with mobile self-scan ordering for shoppers and a real-time **Cashier & Order Desk** for store owners, managers, and staff.
+QuickCart is a multi-tenant retail checkout platform that enables customers to scan products using their mobile devices, manage shopping carts, and complete checkout through supported store payment workflows. It also provides a centralized store operations workspace for managing staff, inventory, orders, payments, and delivery fulfillment.
 
-![Vercel](https://img.shields.io/badge/Hosted_on-Vercel-000000?style=flat&logo=vercel)
-![React](https://img.shields.io/badge/React-TypeScript-3178C6?style=flat&logo=typescript)
-![Supabase](https://img.shields.io/badge/Backend-Supabase-3FCF8E?style=flat&logo=supabase)
-![Vitest](https://img.shields.io/badge/Tests-21_Passing-6E9F18?style=flat&logo=vitest)
+Built with React, TypeScript, Vite, and Supabase, QuickCart combines a customer-facing shopping experience with role-based store management and database-level access control.
 
-[**Live Demo →**](https://quick-cart-gules-pi.vercel.app) · [**GitHub Repository**](https://github.com/shriram-io/QuickCart) · [**Report Issue**](https://github.com/shriram-io/QuickCart/issues)
+[![Live Demo](https://img.shields.io/badge/Live-Demo-0A7F43?style=flat-square)](https://quick-cart-gules-pi.vercel.app/)
+[![React](https://img.shields.io/badge/React-TypeScript-3178C6?style=flat-square&logo=react)](https://react.dev/)
+[![Supabase](https://img.shields.io/badge/Backend-Supabase-3FCF8E?style=flat-square&logo=supabase)](https://supabase.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
+
+**Project Links**
+
+- **Live Demo:** https://quick-cart-gules-pi.vercel.app/
+- **Repository:** https://github.com/shriram-io/QuickCart
+- **Issues:** https://github.com/shriram-io/QuickCart/issues
 
 ---
 
@@ -21,280 +27,524 @@ QuickCart is a multi-tenant retail and supermarket operations platform that repl
 - [Architecture](#architecture)
 - [Technology Stack](#technology-stack)
 - [Getting Started](#getting-started)
-- [Database Security & RPC Reference](#database-security--rpc-reference)
+- [Database Security and RPC Reference](#database-security-and-rpc-reference)
 - [How to Use](#how-to-use)
-- [Supported Scope & Limitations](#supported-scope--limitations)
+- [Supported Scope and Limitations](#supported-scope-and-limitations)
 - [Verification Status](#verification-status)
-- [Support & Contact](#support--contact)
+- [Support and Contact](#support-and-contact)
 - [License](#license)
 
 ---
 
 ## Overview
 
-Modern local supermarkets struggle with checkout congestion and fragmented staff tools. QuickCart provides a single web application serving two surfaces:
+QuickCart provides two primary interfaces designed around different retail workflows.
 
-1. **Shopper Experience:** Mobile-friendly self-scan cart management, choice of in-store checkout or home delivery, and locally cached digital receipts.
-2. **Store Operations Workspace:** Tenant-isolated workspace for `owner`, `manager`, and `staff` accounts to verify carts, confirm pending cashier payments, manage inventory, and assign team roles by email.
+### Shopper Experience
+
+Customers can use their mobile devices to:
+
+- Access a supermarket's shopping experience.
+- Scan product barcodes.
+- Add products to their shopping cart.
+- Review their cart before checkout.
+- Select an available payment workflow.
+- Complete checkout through the configured store payment process.
+- Receive an order confirmation.
+- Follow home delivery orders through live ETA updates.
+- Access locally cached receipt data when offline.
+
+### Store Operations Workspace
+
+QuickCart provides a dedicated workspace for supermarket owners, managers, and staff.
+
+Depending on their assigned permissions, team members can:
+
+- Verify customer shopping carts.
+- Confirm pending payments.
+- Manage in-store checkout operations.
+- Process home delivery orders.
+- Manage product catalogs and inventory.
+- View store analytics.
+- Configure store settings.
+- Manage team access through registered email addresses.
+
+The application uses multi-tenant architecture to separate store membership and enforce role-based access.
 
 ---
 
 ## Features
 
-- **Customer self-scan checkout:** Scan products, manage carts, and place orders directly from a mobile browser.
-- **Dual fulfillment modes:** Supports both in-store cashier verification (`in_store`) and home delivery (`delivery`) with live delivery ETA updates.
-- **Offline-resilient receipts:** Caches completed receipts locally in the browser via PWA receipt caching.
-- **Multi-tenant RBAC:** Role-based access across `owner`, `manager`, and `staff` enforced at both the UI layer and PostgreSQL Row-Level Security (RLS).
-- **Cashier & Order Desk:** Real-time **Orders Queue** for verifying customer carts, confirming pending cashier payments, and handling home delivery fulfillment.
-- **Email-based team management:** Store owners assign or remove staff and managers using registered QuickCart email addresses—no manual Supabase UUID lookup required.
-- **Catalog & inventory management:** Dedicated workspace for maintaining store products and stock adjustments.
-- **Analytics & store administration:** Store profile configuration, payment settings, and operational insights.
+### Customer Checkout
+
+- Mobile-oriented barcode scanning.
+- Shopping cart management.
+- Dedicated checkout interface.
+- Support for configured payment methods.
+- Order confirmation.
+
+### Fulfillment Management
+
+QuickCart supports two fulfillment modes:
+
+- **In-store:** Customer orders undergo cashier verification.
+- **Delivery:** Customers can place delivery orders and receive live ETA updates through the order confirmation interface.
+
+### Offline Receipt Support
+
+- Local receipt caching through the PWA receipt cache.
+- Resilient access to previously cached receipt data when offline.
+
+### Multi-Tenant RBAC
+
+Three application roles control access to store operations:
+
+- `owner`
+- `manager`
+- `staff`
+
+Authorization is enforced through both application-level role checks and PostgreSQL Row-Level Security (RLS).
+
+### Cashier and Order Desk
+
+`StaffOrdersWorkspace` provides operational functionality for:
+
+- Reviewing customer carts.
+- Verifying shopping orders.
+- Confirming pending payments.
+- Managing home delivery orders.
+
+### Team Management
+
+`OwnerStoreAdmin` enables store owners to:
+
+- Assign managers and staff using registered email addresses.
+- Update team roles.
+- Remove team members.
+- Manage team membership without manually looking up authentication UUIDs.
+
+### Catalog and Inventory
+
+`OwnerCatalogInventory` provides the store catalog and inventory management interface.
+
+### Store Analytics
+
+`OwnerAnalyticsPanel` provides store analytics functionality.
+
+### Store Configuration
+
+`StoreSettingsPanel` provides store-level configuration functionality.
 
 ---
 
 ## Role Access Matrix
 
-| Capability | `staff` | `manager` | `owner` |
+QuickCart uses role-based access control to distinguish operational responsibilities.
+
+| Capability | Staff | Manager | Owner |
 |---|:---:|:---:|:---:|
-| Orders Queue & Home Delivery | Yes | Yes | Yes |
-| Catalog & Inventory | No | Yes | Yes |
-| Analytics & Store Profile | No | Yes | Yes |
-| Team & Role Assignment | No | No | Yes |
+| Access staff workspace | Yes | Yes | Yes |
+| Verify customer carts | Yes | Yes | Yes |
+| Confirm pending payments | Yes | Yes | Yes |
+| Manage delivery orders | Yes | Yes | Yes |
+| Manage catalog and inventory | — | Yes | Yes |
+| View store analytics | — | Yes | Yes |
+| Configure store settings | — | Yes | Yes |
+| Manage team membership | — | — | Yes |
+| Assign staff and managers | — | — | Yes |
+| Remove team members | — | — | Yes |
+
+**Authorization note:** The matrix describes the intended operational role boundaries. Actual access is governed by the application's permission checks and PostgreSQL RLS policies.
 
 ---
 
 ## Architecture
 
+QuickCart follows a frontend-and-backend architecture using Supabase as its managed backend platform.
+
+### High-Level Architecture
+
 ```text
-┌────────────────────────────┐        HTTPS / WebSocket        ┌───────────────────────────────────┐
-│   QuickCart Web App (PWA)  │ ◄─────────────────────────────► │            Supabase               │
-│  React + TypeScript + Vite │                                 │  • Auth (Email/Password Sessions) │
-│      Hosted on Vercel      │    supabase-js (RPC + Data)     │  • PostgreSQL + RLS Policies      │
-└────────────────────────────┘                                 │  • SECURITY DEFINER RPC Functions │
-                                                               └───────────────────────────────────┘
-Key Source Modules
-Directory tree
+                    QUICKCART
+                        |
+             +----------+----------+
+             |                     |
+        Customer UI          Store Workspace
+             |                     |
+     +-------+-------+      +------+-------+
+     |               |      |              |
+  Scanner         Checkout  Staff Orders  Owner Panels
+     |               |      |              |
+     +---------------+------+--------------+
+                        |
+                  Supabase Client
+                        |
+              +---------+----------+
+              |                    |
+          Supabase Auth       PostgreSQL
+                                   |
+                         +---------+---------+
+                         |                   |
+                    Database RLS       SECURITY DEFINER
+                         |                   |
+                         +---------+---------+
+                                   |
+                         Tenant Data Access
+```
 
-Tree
+### Source Directory
 
-Code
+The application source is organized around the frontend, reusable components, and backend integration.
 
-src/
+```text
+QuickCart/
+│
+├── public/
+│
+├── src/
+│   ├── components/
+│   │   ├── customer/
+│   │   │   ├── ScannerScreen
+│   │   │   ├── CheckoutScreen
+│   │   │   └── OrderConfirmationScreen
+│   │   │
+│   │   └── [store operations components]
+│   │
+│   ├── lib/
+│   │   └── supabase
+│   │
+│   ├── [application modules]
+│   │
+│   └── [application entry points]
+│
+├── supabase/
+│   ├── functions/
+│   └── [database configuration]
+│
+├── .env.local
+├── .gitignore
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+├── eslint.config.js
+└── README.md
+```
 
-Copy path
+The tree highlights known application areas and intentionally does not claim an exhaustive list of source files.
 
-App.tsx
-Auth state, store resolution, role-gated workspace shell
+---
 
-Copy path
+## Technology Stack
 
-components/
+| Technology | Purpose |
+|---|---|
+| React | Component-based user interface |
+| TypeScript | Static typing and application reliability |
+| Vite | Development server and production bundling |
+| Supabase Auth | Authentication |
+| Supabase PostgreSQL | Relational database |
+| PostgreSQL RLS | Database-level authorization |
+| SECURITY DEFINER RPCs | Controlled privileged database operations |
+| Vitest | Automated unit testing |
+| ESLint | Code quality and linting |
+| Vercel | Application deployment and hosting |
 
-Copy path
+---
 
-customer/
+## Getting Started
 
-Copy path
+Follow these steps to run QuickCart locally.
 
-ScannerScreen.tsx
-Product scanning interface
+### Requirements
 
-Copy path
+Install the following tools:
 
-CheckoutScreen.tsx
-Fulfillment selection & order submission
+- [Node.js](https://nodejs.org/) (LTS recommended)
+- npm (included with Node.js)
+- [Git](https://git-scm.com/)
+- A Supabase project with the required database configuration.
 
-Copy path
+### Installation
 
-OrderConfirmationScreen.tsx
-Receipt display & delivery ETA tracking
+Clone the repository:
 
-Copy path
+```bash
+git clone https://github.com/shriram-io/QuickCart.git
+```
 
-workspace/
+Navigate into the project:
 
-Copy path
-
-OwnerSidebarLayout.tsx
-Role-aware workspace navigation
-
-Copy path
-
-StaffOrdersWorkspace.tsx
-Orders Queue, cart verification & delivery desk
-
-Copy path
-
-OwnerCatalogInventory.tsx
-Product catalog & inventory controls
-
-Copy path
-
-OwnerStoreAdmin.tsx
-Store profile & email-based team role assignment
-
-Copy path
-
-OwnerAnalyticsPanel.tsx
-Store performance metrics
-
-Copy path
-
-StoreSettingsPanel.tsx
-Store configuration
-
-Copy path
-
-lib/
-
-Copy path
-
-supabase.ts
-Supabase client initialization
-
-Copy path
-
-pwaReceiptCache.ts
-Offline receipt caching utility
-
-Copy path
-
-storeEntry.ts
-Store code resolution
-
-Copy path
-
-types/
-
-Copy path
-
-shopping.ts
-Shared TypeScript domain models
-
-Copy path
-
-tests/
-
-Copy path
-
-unit/
-Vitest unit test suites
-
-Copy path
-Technology Stack
-Layer	Technology	Purpose
-Frontend	React, TypeScript	Component architecture and static type safety
-Build Tool	Vite	Local development server and production bundling
-Backend	Supabase	Authentication, PostgreSQL database, RLS, and RPCs
-Testing	Vitest	Automated unit testing
-Code Quality	ESLint, tsc -b	Linting and TypeScript compilation checks
-Hosting	Vercel	Production deployment from main
-Getting Started
-Requirements
-Node.js
-
-npm
-
-Git
-
-A Supabase project
-
-Installation
-Bash
-git clone [https://github.com/shriram-io/QuickCart.git](https://github.com/shriram-io/QuickCart.git)
+```bash
 cd QuickCart
-npm install
-Environment Variables
-Create a .env.local file in the repository root:
+```
 
-Code snippet
+Install dependencies:
+
+```bash
+npm install
+```
+
+### Environment Variables
+
+Create a `.env.local` file in the project root.
+
+Add the following environment variables:
+
+```env
 VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-Local Development
-Bash
+```
+
+Replace the placeholder values with the corresponding credentials from your Supabase project.
+
+**Security considerations:**
+
+- Never commit `.env.local` to Git.
+- Never expose Supabase service-role keys in frontend code.
+- Use the Supabase anon/publishable key intended for browser clients.
+- Enforce authorization through PostgreSQL RLS rather than relying exclusively on frontend checks.
+
+### Local Development
+
+Start the Vite development server:
+
+```bash
 npm run dev
-Open the local URL printed by Vite in your browser.
+```
 
-Quality Checks
-Bash
-npm run lint    # ESLint checks
-npm run test    # Vitest unit test suite
-npm run build   # TypeScript compilation and Vite production build
-Database Security & RPC Reference
-QuickCart enforces tenant isolation using PostgreSQL Row-Level Security (RLS) on public.store_members. To avoid recursive policy evaluation and safely look up team members by email without exposing auth.users to the client, two SECURITY DEFINER database functions are used:
+Vite will display the local development URL in the terminal.
 
-1. public.is_store_owner(p_store_id uuid)
-Checks whether the authenticated user (auth.uid()) holds the owner role for the specified store without triggering RLS recursion on public.store_members.
+Open that URL in your browser to access QuickCart.
 
-2. public.assign_store_member_by_email(p_store_id uuid, p_email text, p_role text)
-Allows authenticated store owners to assign or update staff and manager roles using a registered QuickCart email address.
+### Quality Checks
 
-Security recommendations:
+Run the automated test suite:
 
-Never commit .env.local files or Supabase service-role keys.
+```bash
+npx vitest run
+```
 
-Grant owner and manager roles only to trusted team members.
+Run ESLint:
 
-Review RLS policies whenever modifying database tables or RPCs.
+```bash
+npm run lint
+```
 
-How to Use
-Store Owners
-Open QuickCart and sign in with your owner account.
+Run the TypeScript and production build checks:
 
-Navigate to Admin & Staff → Store Profile to configure your store details.
+```bash
+npm run build
+```
 
-Have new staff members sign up on QuickCart with their email and password.
+The production build command executes:
 
-Under Store Team & Roles, enter the worker's email address, select Staff (Cashier & Verify) or Manager, and click Assign Role.
+```bash
+tsc -b && vite build
+```
 
-Staff & Cashiers
-Sign in to QuickCart using your registered email and password.
+---
 
-Open the Orders Queue to verify customer carts, confirm pending cashier payments, and manage delivery orders.
+## Database Security and RPC Reference
 
-Customers
-Open QuickCart on your mobile browser.
+QuickCart uses PostgreSQL Row-Level Security and controlled database functions to enforce multi-tenant authorization.
 
-Scan products, choose In-Store or Home Delivery at checkout, and submit your order.
+### 1. `public.is_store_owner(p_store_id uuid)`
 
-Review your digital receipt and delivery ETA on the confirmation screen.
+**Purpose:** Verify whether the authenticated user owns a specified store.
 
-Supported Scope & Limitations
-Workers must have a registered QuickCart account before a store owner can assign them a role by email.
+**Function characteristics:**
 
-Cached receipts are stored locally in the browser; clearing browser storage removes offline receipts.
+- Implemented as a `SECURITY DEFINER` function.
+- Accepts a store UUID.
+- Checks store ownership.
+- Supports ownership checks without triggering recursive RLS evaluation on `public.store_members`.
 
-Database security relies on proper deployment of public.is_store_owner and public.assign_store_member_by_email in the target Supabase project.
+**Why it matters:**
 
-Verification Status
-Latest verified checks in repository:
+RLS policies that query the same membership table they protect can create recursive policy evaluation problems.
 
-Automated tests: 21 passing across 6 test files (vitest run)
+A carefully scoped `SECURITY DEFINER` helper provides a controlled way to perform ownership verification without that recursion.
 
-tests/unit/csvCatalog.test.ts (4 tests)
+### 2. `public.assign_store_member_by_email(p_store_id uuid, p_email text, p_role text)`
 
-tests/unit/orderDomain.test.ts (5 tests)
+**Purpose:** Allow authenticated store owners to assign or update team membership using a registered email address.
 
-tests/unit/paymentAdapter.test.ts (4 tests)
+**Supported roles:**
 
-tests/unit/storeEntry.test.ts (3 tests)
+- `staff`
+- `manager`
 
-tests/unit/tenantSubscription.test.ts (3 tests)
+**Function characteristics:**
 
-tests/unit/pwaReceiptCache.test.ts (2 tests)
+- Implemented as a `SECURITY DEFINER` function.
+- Accepts a store UUID, registered email address, and role.
+- Allows owners to manage team membership without requiring authentication UUID lookup in the client.
+- Avoids exposing the `auth.users` table directly to frontend code.
 
-ESLint: Passing
+**Expected authorization boundary:**
 
-Build: TypeScript compilation (tsc -b) and Vite production build passing
+Only authenticated store owners should be permitted to perform this operation.
 
-Support & Contact
-Developer: Shriram Rajhans
+### Security Notes
 
-GitHub: @shriram-io
+QuickCart uses multiple authorization layers:
 
-Email: shriram.project1@gmail.com
+1. **Authentication:** Supabase Auth identifies authenticated users.
+2. **Application authorization:** Role checks control access to application workspaces and operations.
+3. **Database authorization:** PostgreSQL RLS policies restrict access to tenant data.
+4. **Privileged operations:** SECURITY DEFINER functions provide controlled database operations.
 
-Do not include passwords, API keys, or production credentials in support messages or issue reports.
+Security-definer functions must be carefully configured.
 
-License
-This project is licensed under the MIT License. See the LICENSE file for details.
+In particular:
+
+- Validate the authenticated caller inside privileged functions.
+- Restrict function execution privileges to appropriate roles.
+- Use a controlled `search_path`.
+- Fully qualify sensitive database object references.
+- Validate input parameters.
+- Avoid granting unnecessary permissions.
+
+Frontend role checks must never be treated as a replacement for database authorization.
+
+---
+
+## How to Use
+
+### Store Owners
+
+1. Access the QuickCart application.
+2. Authenticate using the configured Supabase authentication workflow.
+3. Access the store operations workspace.
+4. Configure store settings.
+5. Manage the product catalog and inventory.
+6. Invite or assign team members using their registered email addresses.
+7. Assign appropriate manager or staff roles.
+8. Review store analytics.
+9. Monitor customer orders and fulfillment operations.
+
+### Staff and Cashiers
+
+1. Access the application using an assigned team account.
+2. Open the staff workspace.
+3. Review incoming customer orders.
+4. Verify customer shopping carts.
+5. Confirm pending payments where applicable.
+6. Process in-store verification workflows.
+7. Manage assigned home delivery orders.
+
+### Customers
+
+1. Open the QuickCart shopping experience.
+2. Access the relevant supermarket.
+3. Scan product barcodes using the scanner interface.
+4. Add products to the shopping cart.
+5. Review the cart.
+6. Proceed to checkout.
+7. Select an available payment method.
+8. Complete the configured checkout process.
+9. Access the order confirmation.
+10. For delivery orders, follow available delivery ETA updates.
+11. Access cached receipt data when offline, provided the receipt was previously cached.
+
+---
+
+## Supported Scope and Limitations
+
+QuickCart currently implements the documented customer checkout, store operations, and delivery workflows.
+
+The following boundaries are important:
+
+- **Store configuration:** Available payment methods depend on the supermarket's configured payment settings.
+- **Authentication:** Team membership operations depend on registered email addresses and authenticated accounts.
+- **Role permissions:** Access depends on assigned roles and corresponding application/database authorization.
+- **Barcode scanning:** Successful product identification depends on supported barcode scanning and the availability of corresponding catalog entries.
+- **Offline functionality:** Local receipt caching provides offline resilience for cached receipt data; it does not imply complete offline shopping or checkout.
+- **Delivery tracking:** ETA updates are provided through the order confirmation workflow. This should not be interpreted as GPS-based live vehicle tracking.
+- **Database configuration:** A correctly configured Supabase project, including the required schema, RLS policies, and RPC functions, is necessary for backend operations.
+- **Payment processing:** Checkout supports configured payment workflows. This documentation does not claim support for every payment gateway or payment provider.
+- **POS integration:** This README does not claim an active third-party POS integration.
+
+QuickCart's functionality depends on the deployed frontend and its corresponding Supabase configuration.
+
+---
+
+## Verification Status
+
+The following checks have been verified for the project.
+
+<badge color="success">Passing</badge> **Automated verification**
+
+| Verification | Result |
+|---|---|
+| Automated unit tests | 21 passing |
+| Test files | 6 |
+| Vitest | Passing |
+| ESLint | Passing |
+| TypeScript (`tsc -b`) | Passing |
+| Vite production build | Passing |
+
+### Verified Test Suites
+
+The 21 automated unit tests are distributed across the following six test files:
+
+| Test Suite | Coverage Area |
+|---|---|
+| `csvCatalog` | CSV catalog functionality |
+| `orderDomain` | Order domain logic |
+| `paymentAdapter` | Payment adapter functionality |
+| `storeEntry` | Store entry functionality |
+| `tenantSubscription` | Tenant subscription functionality |
+| `pwaReceiptCache` | Local receipt caching |
+
+### Build Verification
+
+The production build command:
+
+```bash
+npm run build
+```
+
+Executes:
+
+```bash
+tsc -b && vite build
+```
+
+Both TypeScript compilation and Vite production bundling have been verified successfully.
+
+**Verification scope:** These results represent the documented automated checks. They do not establish that every production integration, deployment environment, or end-to-end retail workflow has been independently tested.
+
+---
+
+## Support and Contact
+
+For bug reports, feature discussions, or technical questions, use the repository's GitHub Issues section.
+
+- **Developer:** Shriram Rajhans
+- **GitHub:** [@shriram-io](https://github.com/shriram-io)
+- **Email:** shriram.project1@gmail.com
+- **Repository:** https://github.com/shriram-io/QuickCart
+- **Issues:** https://github.com/shriram-io/QuickCart/issues
+
+When reporting a bug, include:
+
+- A clear description of the issue.
+- Steps to reproduce it.
+- Expected behavior.
+- Actual behavior.
+- Relevant error messages or screenshots.
+
+---
+
+## License
+
+QuickCart is licensed under the **MIT License**.
+
+You are free to use, modify, distribute, and contribute to this project under the terms of the MIT License.
+
+See the [LICENSE](LICENSE) file for complete license information.
+
+---
+
+**Built by [Shriram Rajhans](https://github.com/shriram-io).**
