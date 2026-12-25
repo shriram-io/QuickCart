@@ -1190,7 +1190,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart Â· Secure shopping experience</span>
+          <span>QuickCart &middot; Secure shopping experience</span>
         </footer>
       </main>
     )
@@ -1400,7 +1400,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart Â· Store access verified from membership</span>
+          <span>QuickCart &middot; Store access verified from membership</span>
         </footer>
       </main>
     )
@@ -1560,7 +1560,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart Â· Secure shopping experience</span>
+          <span>QuickCart &middot; Secure shopping experience</span>
         </footer>
       </main>
     )
@@ -1701,7 +1701,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart Â· Secure shopping experience</span>
+          <span>QuickCart &middot; Secure shopping experience</span>
         </footer>
       </main>
     )
@@ -1950,7 +1950,7 @@ return () => {
 
       <footer className="app-footer">
         <ShieldCheck size={14} />
-        <span>QuickCart Â· Store policies vary by location</span>
+        <span>QuickCart &middot; Store policies vary by location</span>
       </footer>
     
       {isGuestUser && (
@@ -2110,3 +2110,4 @@ return () => {
 }
 
 export default App
+

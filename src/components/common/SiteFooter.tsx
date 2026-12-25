@@ -13,49 +13,66 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
 }) => {
   const year = new Date().getFullYear()
 
+  const linkStyle: React.CSSProperties = {
+    background: 'none',
+    border: 'none',
+    padding: 0,
+    font: 'inherit',
+    fontSize: '13px',
+    color: '#64748b',
+    textDecoration: 'none',
+    cursor: 'pointer',
+  }
+
   return (
-    <footer className="w-full border-t border-neutral-200 bg-white py-6 px-4 mt-auto">
-      <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-neutral-600">
-        <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
+    <footer
+      style={{
+        width: '100%',
+        borderTop: '1px solid #e2e8f0',
+        marginTop: '28px',
+        padding: '18px 0 6px',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px 24px',
+          fontSize: '13px',
+          color: '#64748b',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="font-semibold text-[#14251b] hover:opacity-80 transition cursor-pointer"
+            style={{ ...linkStyle, fontWeight: 600, color: '#14251b' }}
           >
-            QuickCart
+            &copy; {year} QuickCart
           </button>
-          <span className="hidden sm:inline text-neutral-300">|</span>
-          <span>&copy; {year} QuickCart. All rights reserved.</span>
+          <span>&middot;</span>
+          <span>Store policies vary by location.</span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => onNavigate('privacy')}
-            className="hover:text-[#14251b] underline-offset-4 hover:underline cursor-pointer"
-          >
+        <nav
+          aria-label="Footer navigation"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '18px' }}
+        >
+          <button type="button" onClick={() => onNavigate('privacy')} style={linkStyle}>
             Privacy Policy
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('terms')}
-            className="hover:text-[#14251b] underline-offset-4 hover:underline cursor-pointer"
-          >
-            Terms of Service
+          <button type="button" onClick={() => onNavigate('terms')} style={linkStyle}>
+            Terms of Use
           </button>
-          <a
-            href={`tel:${phone.replace(/[^+\d]/g, '')}`}
-            className="hover:text-[#14251b] underline-offset-4 hover:underline"
-          >
+          <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} style={linkStyle}>
             Call Support
           </a>
-          <a
-            href={`mailto:${email}`}
-            className="hover:text-[#14251b] underline-offset-4 hover:underline"
-          >
-            Email Us
+          <a href={`mailto:${email}`} style={linkStyle}>
+            Contact Support
           </a>
-        </div>
+        </nav>
       </div>
     </footer>
   )
