@@ -1,3 +1,5 @@
+﻿import { SiteFooter } from './components/common/SiteFooter'
+import { PrivacyPolicyPage, TermsOfServicePage } from './components/common/LegalPages'
 import { OwnerSidebarLayout, type WorkspaceTab } from './components/workspace/OwnerSidebarLayout'
 import { StoreSettingsPanel } from './components/workspace/StoreSettingsPanel'
 import { OwnerAnalyticsPanel } from './components/workspace/OwnerAnalyticsPanel'
@@ -63,11 +65,12 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 function App() {
+  const [legalPage, setLegalPage] = useState<'none' | 'privacy' | 'terms'>('none')
   const [stores, setStores] = useState<StoreInfo[]>([])
   const [selectedStore, setSelectedStore] = useState<StoreInfo | null>(null)
   const [showAllStores, setShowAllStores] = useState(false)
 
-  // PWA install prompt state (PRD §5, NFR-009)
+  // PWA install prompt state (PRD Â§5, NFR-009)
   const [installPromptEvent, setInstallPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null)
 
@@ -1187,7 +1190,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart · Secure shopping experience</span>
+          <span>QuickCart Â· Secure shopping experience</span>
         </footer>
       </main>
     )
@@ -1397,7 +1400,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart · Store access verified from membership</span>
+          <span>QuickCart Â· Store access verified from membership</span>
         </footer>
       </main>
     )
@@ -1461,25 +1464,25 @@ return () => {
             />
             <input
               type="text"
-              placeholder="Store Address (optional — printed on receipt)"
+              placeholder="Store Address (optional â€” printed on receipt)"
               value={newStoreAddress}
               onChange={e => setNewStoreAddress(e.target.value)}
             />
             <input
               type="tel"
-              placeholder="Phone Number (optional — printed on receipt)"
+              placeholder="Phone Number (optional â€” printed on receipt)"
               value={newStorePhone}
               onChange={e => setNewStorePhone(e.target.value)}
             />
             <input
               type="text"
-              placeholder="GST Number (optional — e.g. 27AABCU9603R1ZM)"
+              placeholder="GST Number (optional â€” e.g. 27AABCU9603R1ZM)"
               value={newStoreGst}
               onChange={e => setNewStoreGst(e.target.value.toUpperCase())}
             />
             <input
               type="text"
-              placeholder="FSSAI Number (optional — 14 digits)"
+              placeholder="FSSAI Number (optional â€” 14 digits)"
               value={newStoreFssai}
               onChange={e => setNewStoreFssai(e.target.value)}
             />
@@ -1492,7 +1495,7 @@ return () => {
               className="secondary-button"
               onClick={() => setSkipStoreSetup(true)}
             >
-              Skip — Continue as Shopper
+              Skip â€” Continue as Shopper
             </button>
           </form>
         </section>
@@ -1557,7 +1560,7 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart · Secure shopping experience</span>
+          <span>QuickCart Â· Secure shopping experience</span>
         </footer>
       </main>
     )
@@ -1698,13 +1701,20 @@ return () => {
 
         <footer className="app-footer">
           <ShieldCheck size={14} />
-          <span>QuickCart · Secure shopping experience</span>
+          <span>QuickCart Â· Secure shopping experience</span>
         </footer>
       </main>
     )
   }
 
   // Store selection screen.
+
+  if (legalPage === 'privacy') {
+    return <PrivacyPolicyPage onBack={() => setLegalPage('none')} />
+  }
+  if (legalPage === 'terms') {
+    return <TermsOfServicePage onBack={() => setLegalPage('none')} />
+  }
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -1940,7 +1950,7 @@ return () => {
 
       <footer className="app-footer">
         <ShieldCheck size={14} />
-        <span>QuickCart · Store policies vary by location</span>
+        <span>QuickCart Â· Store policies vary by location</span>
       </footer>
     
       {isGuestUser && (
@@ -2093,7 +2103,9 @@ return () => {
         </>
       )}
 
-      </main>
+      
+      <SiteFooter onNavigate={(page) => setLegalPage(page === 'home' ? 'none' : page)} />
+</main>
   )
 }
 
